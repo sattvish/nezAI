@@ -1,69 +1,64 @@
-This page is the canonical implementation-status record for Nez. Product direction is documented in [Nez.md](Nez.md); this log records repository evidence and verified progress.
+This page is the canonical implementation-status record for Nez. Product direction is documented in [Nez.md](Nez.md); this log records verified progress, current limitations and the next milestones.
+
+## Current implementation status
+
+### Completed
+
+- <b>Python backend:</b> application configuration, logging, orchestration and the provider abstraction are implemented. Mock and Ollama providers are available; Ollama is configured with <code>qwen3.5:2b</code>. Real local model responses have been tested.
+- <b>Local API:</b> FastAPI health and chat endpoints are implemented and tested. The desktop client uses <code>127.0.0.1:8765</code>.
+- <b>Flutter Windows client:</b> chat UI communicates with the Python API and displays real AI responses. The backend starts automatically when required. A Windows Job Object manages the backend process owned by the client; shutdown was verified in Debug runtime.
+- <b>Orb and companion:</b> one native window switches between the draggable/clickable orb and companion panel. The orb has a direct close button. The native window is transparent and enlarged to give the orb glow room. The panel opens and collapses; chat includes a header, connection status, message area and input composer.
+- <b>Creator identity:</b> the default assistant identity and project author display name identify Sattvish. Source and documentation changes have been reviewed and verified.
+
+### In progress
+
+- Orb and companion-panel sizing remains unresolved. Latest observed Flutter layout overflows are 72 pixels horizontally and 102 pixels vertically. Minor visible clipping is temporarily accepted; do not treat the issue as fixed.
+
+### Planned milestones
+
+1. <b>Complete Sattvish creator identity update</b> — completed after source and documentation review and verification.
+2. Review changes and synchronize GitHub.
+3. Resolve orb/panel sizing and layout issues.
+4. Implement local conversation persistence and conversation management.
+5. Improve assistant identity, system prompts, context handling and memory.
+6. Build permissions, approval workflows and safe tool execution.
+7. Implement microphone activation, push-to-talk, speech recognition, voice commands, speech output and captions.
+8. Harden Windows runtime and package the application.
+9. Develop the Android client.
+
+### Blocked
+
+No implementation item is currently confirmed blocked.
+
+### Deferred
+
+Release-mode runtime shutdown has not been tested; verification is deferred to Windows runtime hardening (milestone 8). Do not infer Release executable runtime success from a successful Release build.
+
+### Known limitations
+
+- The orb is not an active-listening interface.
+- Microphone input, speech recognition, voice commands and speech output are not implemented.
+- Conversation persistence, permissions/approval workflows and Android client work remain planned.
+
+### Latest verification results
+
+- Python test suite: 39 tests passed.
+- <code>dart format lib test</code>: successful.
+- <code>flutter analyze</code>: no issues found.
+- <code>flutter test</code>: all 12 tests passed.
+- <code>flutter build windows</code>: Release build successful.
+- Debug runtime: backend auto-start and real Ollama chat requests succeeded; owned backend shutdown was verified.
+
+These results do not establish Release executable runtime behavior.
+
+## Historical audit baseline — 25 December 2026 (superseded)
+
+The following audit recorded an early-scaffold state before the current implementation and verification. Its pending checks and roadmap are historical and are superseded by the current status above.
+
+<details>
+<summary>Historical audit and progress notes</summary>
 
 ## Audit baseline — 25 December 2026
-
-<b>Confirmed workspace:</b> <code>D:\code\nezai</code> (the opened workspace and active repository root).
-
-The checkout exists and contains a small Python package scaffold and local virtual-environment artifacts. These files do not by themselves prove that the environment or application works. The earlier claim that the repository was deleted and implementation had reset to zero is outdated.
-
-## Collaboration and verification
-
-- GitHub Copilot is being used for Markdown documentation inspection and synchronization. The previous instruction prohibiting Copilot is obsolete.
-- Do not infer successful setup or runtime behavior from a directory, manifest, lock file or executable artifact alone.
-- Record exact evidence for completed steps. Mark unrun checks as pending and include their commands.
-- Keep product requirements separate from implemented capabilities.
-- Do not install packages or change the environment just to complete a status audit.
-
-## Current project status
-
-Status labels: <b>Confirmed complete</b> means the outcome is supported by direct evidence; <b>In progress</b> means work has started but is unfinished; <b>Not started</b> means no implementation is present; <b>Needs verification</b> means artifacts exist but functionality is unconfirmed; <b>Blocked</b> means a specific issue prevents progress.
-
-| Area | Status |
-| --- | --- |
-| Workspace and repository | Confirmed complete for checkout/path/status inspection: <code>D:\code\nezai</code>, branch <code>main</code> tracking <code>origin/main</code>; working tree was clean before this update and now contains only the five documentation changes listed in Git status. Remote URL and commit history need verification. |
-| Python project configuration | Confirmed complete as project metadata: <code>pyproject.toml</code>, <code>.python-version</code> (3.15.3), and <code>uv.lock</code> are present. Runtime behavior needs verification. |
-| Python package and CLI | Needs verification: minimal package and entry-point declaration, local <code>.venv</code>, package metadata and entry-point artifact are present; interpreter and CLI execution were not verified. |
-| Flutter and Dart | Not started for the application; <code>clients/flutter/</code> contains only <code>.gitkeep</code>. SDK availability needs verification. |
-| Tests | Not started; <code>tests/</code> contains only <code>.gitkeep</code>. |
-| Orchestrator, modes, AI, memory, voice, vision, security and computer-use | Not started; these are product requirements, not implemented capabilities. |
-| Windows build and Android client | Not started; no Flutter application is present to build. |
-
-### Verified development environment
-
-Verified from the opened workspace and repository files:
-
-- Workspace path is <code>D:\code\nezai</code>.
-- Git reports branch <code>main</code> tracking <code>origin/main</code> with no working-tree changes at audit time.
-- <code>.python-version</code> specifies 3.15.3; <code>pyproject.toml</code> requires Python >=3.15.
-- A <code>.venv</code> directory, Python executable, installed-package metadata and <code>nez-core.exe</code> artifact are present.
-- <code>uv.lock</code> is present.
-
-Python/uv executable versions, environment synchronization, CLI output, Git remote URL, Flutter/Dart SDKs and Windows build tools were not verified. No runtime or tool-version commands were run for this audit.
-
-### Completed setup steps
-
-- Repository checkout, workspace root, branch and working-tree status confirmed.
-- Python project metadata and the minimal <code>nez_core</code> package/CLI declaration confirmed in tracked files.
-- Local environment and CLI artifacts confirmed present, but not confirmed runnable.
-- Repository directory scaffold and project documentation confirmed present.
-
-### In-progress steps
-
-- Verify the existing Python environment and CLI without syncing/installing packages.
-- Verify Git remote configuration and tool availability before desktop setup.
-
-### Pending / not-started steps
-
-- Verify Python and uv versions and run the existing CLI artifact without syncing or installing packages.
-- Add and run focused tests for the Python package.
-- Verify Flutter, Dart and Windows build tools; create a Flutter app only as a later implementation step.
-- Implement the orchestrator, model boundary and remaining product capabilities in tested increments.
-
-### Known blockers
-
-No external blocker is confirmed. Runtime and toolchain checks remain outstanding. A Windows Flutter build cannot yet be attempted because the repository has no Flutter application. No step is currently marked Blocked.
-
-<b>Out-of-scope metadata discrepancy:</b> <code>pyproject.toml</code> still describes the package as “Nez AI”; the current product name is Nez. It was not changed because this task is documentation-only.
 
 ### Verification commands still pending
 
@@ -216,3 +211,5 @@ From <code>D:\code\nezai</code>, run <code>.\.venv\Scripts\python.exe --version<
 - Corrected the stale claim that the repository had been deleted and implementation was at zero.
 - Recorded setup conservatively; Python/uv runtime and Flutter/toolchain verification remain pending.
 - Synchronized current status across the README, technology reference, master guide and UX specification.
+
+</details>

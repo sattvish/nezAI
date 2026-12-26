@@ -4,8 +4,10 @@
 #include <dwmapi.h>
 
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -21,7 +23,6 @@ bool FlutterWindow::OnCreate() {
   }
 
   // Extend the DWM glass frame through the client area.
-  // Flutter draws the visible orb and panel surfaces.
   MARGINS margins = {-1, -1, -1, -1};
   DwmExtendFrameIntoClientArea(GetHandle(), &margins);
 
@@ -62,7 +63,7 @@ bool FlutterWindow::OnCreate() {
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
+  flutter_controller_->engine()->SetNextFrameCallback([this]() {
     this->Show();
   });
 
@@ -212,7 +213,13 @@ void FlutterWindow::HandleWindowMethodCall(
       return;
     }
 
-    SetWindowMode(*mode);
+    if (!SetWindowMode(*mode)) {
+      result->Error(
+          "WINDOW_RESIZE_FAILED",
+          "Windows could not resize the Nez window.");
+      return;
+    }
+
     result->Success();
     return;
   }
@@ -221,7 +228,9 @@ void FlutterWindow::HandleWindowMethodCall(
     HWND window = GetHandle();
 
     if (window == nullptr) {
-      result->Error("WINDOW_UNAVAILABLE", "The Nez window is unavailable.");
+      result->Error(
+          "WINDOW_UNAVAILABLE",
+          "The Nez window is unavailable.");
       return;
     }
 
@@ -246,24 +255,25 @@ void FlutterWindow::HandleWindowMethodCall(
   result->NotImplemented();
 }
 
-void FlutterWindow::SetWindowMode(const std::string& mode) {
+bool FlutterWindow::SetWindowMode(const std::string& mode) {
   HWND window = GetHandle();
 
-  if (window == nullptr) {
-    return;
+  if (window == nullptr || !flutter_controller_) {
+    return false;
   }
 
   RECT bounds{};
 
   if (!GetWindowRect(window, &bounds)) {
-    return;
+    return false;
   }
 
   const UINT dpi = GetDpiForWindow(window);
-  const double scale_factor = dpi / 96.0;
+  const double scale_factor = dpi == 0 ? 1.0 : dpi / 96.0;
 
-  const int logical_width = mode == "orb" ? 100 : 440;
-  const int logical_height = mode == "orb" ? 100 : 640;
+  // Give the orb enough transparent space for its outer glow.
+  const int logical_width = mode == "orb" ? 144 : 440;
+  const int logical_height = mode == "orb" ? 144 : 640;
 
   const int width =
       static_cast<int>(std::round(logical_width * scale_factor));
@@ -271,15 +281,31 @@ void FlutterWindow::SetWindowMode(const std::string& mode) {
   const int height =
       static_cast<int>(std::round(logical_height * scale_factor));
 
-  // Keep the top-left position stable when changing modes.
-  SetWindowPos(
+  // Preserve the window's top-left position.
+  if (!SetWindowPos(
+          window,
+          nullptr,
+          bounds.left,
+          bounds.top,
+          width,
+          height,
+          SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
+    return false;
+  }
+
+  // Explicitly synchronize the Flutter child view with the new
+  // native client dimensions.
+  SetChildContent(flutter_controller_->view()->GetNativeWindow());
+
+  flutter_controller_->ForceRedraw();
+
+  RedrawWindow(
       window,
       nullptr,
-      bounds.left,
-      bounds.top,
-      width,
-      height,
-      SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+      nullptr,
+      RDW_INVALIDATE | RDW_ALLCHILDREN);
+
+  return true;
 }
 
 void FlutterWindow::OnDestroy() {

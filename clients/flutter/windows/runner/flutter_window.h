@@ -7,9 +7,10 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
-#include <memory>
-
 #include <windows.h>
+
+#include <memory>
+#include <string>
 
 #include "win32_window.h"
 
@@ -22,21 +23,24 @@ class FlutterWindow : public Win32Window {
   bool OnCreate() override;
   void OnDestroy() override;
 
-  LRESULT MessageHandler(HWND window,
-                         UINT const message,
-                         WPARAM const wparam,
-                         LPARAM const lparam) noexcept override;
+  LRESULT MessageHandler(
+      HWND window,
+      UINT const message,
+      WPARAM const wparam,
+      LPARAM const lparam) noexcept override;
 
  private:
   void HandleBackendMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
-      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+      std::unique_ptr<
+          flutter::MethodResult<flutter::EncodableValue>> result);
 
   void HandleWindowMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
-      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+      std::unique_ptr<
+          flutter::MethodResult<flutter::EncodableValue>> result);
 
-  void SetWindowMode(const std::string& mode);
+  bool SetWindowMode(const std::string& mode);
 
   flutter::DartProject project_;
 

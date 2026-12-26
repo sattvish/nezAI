@@ -18,6 +18,9 @@ class TestAppConfig(unittest.TestCase):
         self.assertFalse(config.ollama_thinking)
         self.assertEqual(config.system_prompt, DEFAULT_SYSTEM_PROMPT)
 
+    def test_default_system_prompt_identifies_sattvish_as_creator(self):
+        self.assertIn("created by Sattvish", DEFAULT_SYSTEM_PROMPT)
+
     def test_custom_environment_configuration(self):
         env = {
             "NEZ_APP_NAME": "Nez AI",

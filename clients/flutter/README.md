@@ -1,17 +1,15 @@
-# nez_desktop
+# Nez Windows Desktop Client
 
-A new Flutter project.
+The Flutter client provides Nez's Windows orb and companion chat panel. It communicates with the local Python API at `127.0.0.1:8765` and starts the backend when it is not already healthy. The Windows Job Object manages the backend process started by this client.
 
-## Getting Started
+Run these commands from `clients/flutter`:
 
-This project is a starting point for a Flutter application.
+```shell
+flutter run -d windows
+dart format lib test
+flutter analyze
+flutter test
+flutter build windows
+```
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The current orb/panel layout has known horizontal and vertical overflows. The orb is not an active-listening interface; voice interaction is not implemented. See the [development progress log](../../docs/Development-Progress-Log.md) for verified status and limitations.

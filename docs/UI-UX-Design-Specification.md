@@ -980,22 +980,23 @@ Use in the application shell/About screen, not as a persistent overlay on the or
 
 ## 10. What is documented as built versus planned
 
-The repository audit on 25 December 2026 found an early Python scaffold, not a completed assistant. Tool/runtime availability and execution still need verification. The UI must not imply the following proposed product features are already working. See [Development-Progress-Log.md](Development-Progress-Log.md) for the canonical status and pending checks.
+This table separates implemented desktop behaviour from product requirements that remain planned. Proposed screens and prototype states must not imply that unimplemented capabilities are already working. See [Development-Progress-Log.md](Development-Progress-Log.md) for the canonical status and verification results.
 
 | Component | Documented status |
 | --- | --- |
 | Workspace | Confirmed at `D:\code\nezai` |
-| Git checkout | Branch `main` tracks `origin/main`; status was clean before this documentation update, with only Markdown files changed since. Remote URL/history not verified |
-| Python project configuration | Present; `.python-version` specifies 3.15.3. Runtime not verified |
-| Python environment artifacts | `.venv`, package metadata and CLI artifact are present; synchronization/execution not verified |
-| uv | `uv.lock` is present; command/version not verified |
-| Flutter and Dart | Not verified; no Flutter app is present |
-| Windows desktop toolchain | Not verified; no Flutter app exists to build |
-| Tests | Not started; no test files are present |
-| Ollama and AI models | Not started |
-| Android client/toolchain | Not started; later platform phase |
-| Flutter Windows application | Not started |
-| Floating orb, wake-word, chat/orchestrator, memory, security gateway, browser/desktop automation, voice and vision | Product requirements; not implemented |
+| Python backend | Configuration, logging, orchestration, mock/Ollama providers and FastAPI health/chat endpoints implemented; 39 Python tests pass |
+| Local model | Ollama configured with `qwen3.5:2b`; real local responses verified |
+| Flutter Windows application | Implemented; communicates with local API and automatically starts the backend when needed |
+| Backend process ownership | Windows Job Object manages the backend started by the client; Debug shutdown verified |
+| Orb and companion panel | One transparent native window switches between orb and panel; orb is draggable/clickable and has a close button; panel opens and collapses |
+| Chat interface | Header, connection status, message area and input composer implemented; real AI responses appear in chat |
+| Orb/panel layout | Known unresolved overflow: 72 pixels horizontally and 102 pixels vertically; temporary visible clipping is accepted |
+| Flutter validation | Formatting succeeds, analysis reports no issues and all 12 Flutter tests pass |
+| Windows build | Release build succeeds; Release executable runtime has not been tested |
+| Voice interaction | Orb is not active listening; microphone input, speech recognition, voice commands and speech output are not implemented |
+| Conversation persistence, permissions and safety workflows | Planned; not represented as implemented by design mockups |
+| Android client | Planned as the second platform milestone |
 
 Open decisions include final model choices, wake-word engine, cloud providers, permission matrix and synchronization architecture. UI prototypes may simulate states, but simulated states must not be mistaken for functioning backends.
 

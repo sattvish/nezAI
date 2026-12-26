@@ -13,78 +13,60 @@ The architecture is a modular monolith with one central orchestrator coordinatin
 - Local AI by default; every individual cloud AI request requires explicit user approval.
 - Sensitive actions require separate approval.
 - The model must not receive unrestricted operating-system control. An independent security and permission layer authorizes actions.
-- The floating companion/orb, voice activation, memory, vision and computer-use capabilities are requirements, not implemented features.
+- The orb and companion panel have a basic Windows implementation; active listening, voice interaction, persistent memory, vision and computer-use remain planned.
 
 ## Platform rollout
 
 | Platform | Priority | Status |
 | --- | --- | --- |
-| Windows desktop | First | Project scaffold exists; Flutter app and Windows build are not started |
+| Windows desktop | First | Flutter client implemented; Release build and Debug runtime verified. Release-mode runtime remains unverified |
 | Android | Second | Planned |
 | macOS | Later | Planned |
 | iOS | Later | Planned |
 
 ## Repository structure
 
-The folders below are present in the checkout. Most feature folders are placeholders; their presence does not mean the corresponding application modules exist.
+The implemented Python backend and Flutter Windows client are in the following locations. Other top-level capability folders remain planned or are placeholders.
 
 ```text
 nezai/
-├── agents/             # Placeholder for specialist workflows
-├── ai/                 # Placeholder for model integrations
 ├── clients/
-│   ├── flutter/        # Placeholder; no Flutter project yet
-│   └── native/         # Platform adapter placeholder
-├── core/               # Placeholder for shared application core
-├── device_runtime/     # Placeholder
-├── docs/               # Project, architecture and progress documentation
-├── infrastructure/     # Placeholder
-├── memory/             # Placeholder
-├── modes/              # Placeholder
-├── packaging/          # Placeholder
-├── security/           # Placeholder
-├── services/           # Placeholder
+│   └── flutter/        # Windows desktop client, native runner and tests
 ├── src/
-│   └── nez_core/       # Minimal Python package scaffold
-├── tests/              # Placeholder; no test files yet
-├── tools/              # Placeholder
-├── vision/             # Placeholder
-└── voice/              # Placeholder
+│   └── nez_core/       # Python application, API, orchestration and providers
+├── tests/              # Python backend tests
+└── docs/               # Product, architecture, technology and progress documentation
 ```
 
 ## Technology direction
 
 | Technology | Intended role | Current evidence |
 | --- | --- | --- |
-| Python 3.15 | Intelligence/core | `.python-version` specifies 3.15.3; runtime not verified |
-| `uv` | Python environment and dependency management | `uv.lock` and local environment artifacts exist; CLI/sync not verified |
-| Flutter + Dart | Preferred cross-platform UI | No Flutter application is present; SDK/toolchain not verified |
-| Git | Version control | Branch `main` tracks `origin/main`; remote URL/history not verified |
+| Python | Local application, API and AI provider core | Implemented; backend test suite passes |
+| FastAPI + Uvicorn | Local API boundary | Health and chat API available at `127.0.0.1:8765` |
+| Ollama | Local model runtime | Configured with `qwen3.5:2b`; real local responses tested |
+| Flutter + Dart | Windows desktop client | Implemented; formatting, analysis, tests and Release build verified |
+| `uv` | Python environment and dependency management | Project configuration and lock file are present; CLI/sync status is not part of the latest verification |
 
 See [Technology Stack and Dependencies](docs/Technology-Stack-and-Dependencies.md) for proposed technologies and validation gates.
 
 ## Current implementation status
 
-The repository is an early scaffold. No completion percentage is asserted.
+**Implemented:** Python core configuration, logging, orchestration, mock and Ollama providers, FastAPI health/chat endpoints, and the Flutter Windows chat client. The client starts its backend when needed and manages its owned process with a Windows Job Object. Real Ollama chat responses have been verified in Debug runtime.
 
-**Confirmed present:** Git checkout and scaffold; Python project metadata; a minimal `nez_core` package/CLI declaration; local virtual-environment and CLI artifacts; project documentation.
+**Known limitations:** The Flutter panel currently overflows by 72 pixels horizontally and 102 pixels vertically; temporary visible clipping is accepted and the layout issue is not resolved. The orb is not an active-listening interface. Microphone input, speech recognition, voice commands and speech output are not implemented. Release-mode runtime shutdown has not been verified.
 
-**Needs verification:** Python/uv versions and whether the existing CLI artifact runs; Git remote configuration/history; Flutter, Dart and Windows build-tool availability.
-
-**Not started:** Flutter application, tests, orchestrator, model integration, modes, memory, security enforcement, voice, vision, orb and computer-use capabilities.
-
-The canonical status, evidence, pending checks and next action are in [Development Progress Log](docs/Development-Progress-Log.md). Product architecture and requirements are in [Nez](docs/Nez.md).
+See the [Development Progress Log](docs/Development-Progress-Log.md) for verified results, limitations and the ordered roadmap. Product architecture and requirements are in [Nez](docs/Nez.md).
 
 ## Getting started
 
-The following are the intended Python scaffold commands; their execution has not been verified in the current audit. Run them from the repository root after confirming the local `uv` installation:
+From `clients/flutter`, launch the Windows desktop client:
 
-```powershell
-uv sync
-uv run nez-core
+```shell
+flutter run -d windows
 ```
 
-The declared entry point calls `nez_core.main()`, which prints `Hello from Nez Core!`; the command output has not yet been verified. No Flutter build command is currently applicable because no Flutter app exists.
+The client starts the local Python API when needed. See [the Flutter client README](clients/flutter/README.md) for the focused test and analysis commands.
 
 ## Development principles
 

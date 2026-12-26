@@ -30,8 +30,9 @@ int APIENTRY wWinMain(
   FlutterWindow window(project);
 
   // Start Nez as a small frameless floating window.
+  // Extra space allows the orb's glow to fade naturally.
   Win32Window::Point origin(40, 80);
-  Win32Window::Size size(100, 100);
+  Win32Window::Size size(144, 144);
 
   if (!window.Create(L"Nez", origin, size, true)) {
     return EXIT_FAILURE;

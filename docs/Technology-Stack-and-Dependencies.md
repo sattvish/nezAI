@@ -18,18 +18,18 @@ Core principles:
 
 | Layer | Recommended technology | Status |
 | --- | --- | --- |
-| Shared client | Flutter + Dart | Preferred; validate with Windows proof of concept |
-| Backend / intelligence core | Python 3.15 | Selected project interpreter; validate package compatibility incrementally |
-| Python environment and packages | uv | Selected; local environment artifacts exist, CLI/version not verified |
+| Shared client | Flutter + Dart | Windows desktop client implemented; Android and other clients remain future phases |
+| Backend / intelligence core | Python | Implemented; backend test suite passes |
+| Python environment and packages | uv | Selected; project environment used for tests; uv CLI/version and sync state not verified |
 | Version control | Git | Required |
 | IDE | Visual Studio Code | Current workspace is open at `D:\code\nezai` |
-| Windows build tools | Visual Studio Community, Desktop development with C++ | Not verified; no Flutter Windows app exists yet |
+| Windows build tools | Visual Studio Community, Desktop development with C++ | Flutter Windows Release build succeeds; Release runtime remains unverified |
 | Orchestration | LangGraph | Initial recommendation |
 | Data validation | Pydantic | Recommended |
-| Local model runtime | Ollama on Windows | Initial recommendation |
+| Local model runtime | Ollama on Windows | Configured with `qwen3.5:2b`; real local responses tested |
 | Local database | SQLite + FTS5 | Recommended |
 | Local vector retrieval | sqlite-vec | Optional; validate before adoption |
-| Local API | FastAPI + Uvicorn | Use where a process boundary is needed |
+| Local API | FastAPI + Uvicorn | Implemented at `127.0.0.1:8765` with health and chat endpoints |
 | Browser automation | Playwright | Later module |
 | Windows automation | Windows UI Automation + Python adapters | Later module |
 | Android native adapter | Kotlin | Android phase |
@@ -53,12 +53,12 @@ Python and Dart are the primary languages for the first Windows milestone. Do no
 | Tool | Purpose | Timing |
 | --- | --- | --- |
 | Visual Studio Code | Editor; opened workspace | Confirmed workspace path: `D:\code\nezai` |
-| Python 3.15 | Backend runtime | `.python-version` specifies 3.15.3; executable version/run not verified |
-| uv | Python environment and dependency management | `uv.lock` exists; CLI availability/version and sync state not verified |
-| Git | Source control | Branch `main` tracks `origin/main`; status was clean before this documentation update, with only Markdown files changed since. Remote URL/history not verified |
-| Flutter SDK | Cross-platform client framework | Not verified; no Flutter app manifest/source is present |
-| Dart SDK | Flutter language; included with Flutter | Not verified |
-| Visual Studio C++ workload | Windows Flutter desktop build toolchain | Not verified; no Flutter app exists to build |
+| Python 3.15 | Backend runtime | Project requires >=3.15; backend tests pass in the project environment |
+| uv | Python environment and dependency management | `uv.lock` exists; uv CLI/version and sync state not verified |
+| Git | Source control | Repository has local uncommitted changes; remote URL/history not verified |
+| Flutter SDK | Cross-platform client framework | Windows client implemented; `flutter analyze` and `flutter test` pass |
+| Dart SDK | Flutter language; included with Flutter | `dart format lib test` succeeds |
+| Visual Studio C++ workload | Windows Flutter desktop build toolchain | Release build succeeds; Release executable runtime not verified |
 | Android Studio + Android SDK | Android builds and emulator | Later platform phase; not verified |
 | Docker Compose | Optional local infrastructure | Only if needed |
 
@@ -434,25 +434,23 @@ Keep these as proposals until tested:
 
 ## 24. Current setup status
 
-Status is based on the repository audit on 25 December 2026. File presence is not treated as proof that a tool or runtime works. The canonical progress log is [Development-Progress-Log.md](Development-Progress-Log.md).
+The status below reflects the latest verified implementation results. File presence alone is not treated as proof that runtime behaviour works. The canonical progress log is [Development-Progress-Log.md](Development-Progress-Log.md).
 
 | Component | Current status |
 | --- | --- |
 | Workspace | Confirmed: `D:\code\nezai` |
-| Git checkout | Present on branch `main`, tracking `origin/main`; status was clean before this documentation update, with only Markdown files changed since. Remote URL and commit history still need verification |
-| Python project | `pyproject.toml` exists, requires Python >=3.15, and declares no runtime dependencies |
-| Python target | `.python-version` specifies 3.15.3; actual interpreter version and compatibility remain to be checked |
-| Python environment | `.venv`, interpreter/package metadata and CLI artifacts are present; environment synchronization and execution are unverified |
-| uv | `uv.lock` is present; uv command/version and lock synchronization are unverified |
-| Python package entry point | `nez-core` is declared in `pyproject.toml`; its output has not been run/verified |
-| Flutter and Dart | Not verified; `clients/flutter/` contains only `.gitkeep` |
-| Windows desktop toolchain | Not verified; there is no Flutter project to build |
-| Tests | No test files are present; `tests/` contains only `.gitkeep` |
-| Ollama and models | Not started |
-| Orchestrator and product capabilities | Not started; documented as product requirements |
-| Android toolchain/client | Not started; Android is the second platform phase |
-
-<b>Next verification:</b> from `D:\code\nezai`, run `.\.venv\Scripts\python.exe --version`, `uv --version`, and `.\.venv\Scripts\nez-core.exe`; record the actual output without syncing or installing packages. Then check `git remote -v`, `flutter --version`, `dart --version` and `flutter doctor -v`. These commands have not been run for this audit.
+| Git checkout | Present; local uncommitted changes remain. Remote URL and commit history are not verified |
+| Python backend | Core configuration, logging, orchestration and provider abstraction implemented; 39 Python tests pass |
+| Provider and model | Mock and Ollama providers implemented; Ollama configured with `qwen3.5:2b`; real local responses tested |
+| Local API | FastAPI health and chat endpoints implemented and tested at `127.0.0.1:8765` |
+| Flutter Windows client | Implemented; communicates with the API and starts the backend when needed |
+| Backend process ownership | Windows Job Object manages the client-owned backend; Debug runtime shutdown verified |
+| Orb and companion panel | Implemented in one transparent native window; draggable/clickable orb, direct close button, panel open/collapse and chat composer are present |
+| Layout | Known unresolved Flutter overflow: 72 pixels horizontally and 102 pixels vertically; temporary clipping is accepted |
+| Flutter validation | `dart format lib test` succeeds; `flutter analyze` reports no issues; all 12 Flutter tests pass |
+| Windows build | `flutter build windows` Release build succeeds; Release executable runtime/shutdown not verified |
+| Voice | Active listening, microphone input, speech recognition, voice commands and speech output are not implemented |
+| Android client/toolchain | Planned as the second platform milestone |
 
 ---
 
