@@ -1,103 +1,125 @@
-This page is the single implementation log for rebuilding Nez from a clean project baseline.
+This page is the canonical implementation-status record for Nez. Product direction is documented in [Nez.md](Nez.md); this log records repository evidence and verified progress.
 
-## Reset decision — 25 December 2026
+## Audit baseline — 25 December 2026
 
-The previous Nez project/repository has been deleted by the user. Treat the application implementation as <b>starting from zero</b>. Do not assume any previous source files, repository, Flutter app, orb prototype, Python environment, dependencies or build outputs still exist.
+<b>Confirmed workspace:</b> <code>D:\code\nezai</code> (the opened workspace and active repository root).
 
-The product vision and architecture remain documented in the Nez master project guide and technology reference. This reset applies to implementation progress, not to the approved product direction.
+The checkout exists and contains a small Python package scaffold and local virtual-environment artifacts. These files do not by themselves prove that the environment or application works. The earlier claim that the repository was deleted and implementation had reset to zero is outdated.
 
-## Working approach
+## Collaboration and verification
 
-- Project name: Nez
-- First target: Windows desktop
-- Later target: Android; macOS and iOS after that
-- IDE: Visual Studio Code
-- Development collaboration: user works directly with ChatGPT for explanations, code and troubleshooting.
-- Do not use Kiro, Copilot, editor AI agents or another coding assistant as part of the development workflow.
-- Teach one small step at a time in beginner-friendly language.
-- Give exact instructions and commands, explain what they do, and wait for the user to share results before moving to the next step.
-- Do not assume a command succeeded. Verify with its output.
-- Do not install packages before the milestone needs them.
-- Use Git checkpoints so changes can be recovered.
-- Keep the architecture modular, but avoid premature complexity.
+- GitHub Copilot is being used for Markdown documentation inspection and synchronization. The previous instruction prohibiting Copilot is obsolete.
+- Do not infer successful setup or runtime behavior from a directory, manifest, lock file or executable artifact alone.
+- Record exact evidence for completed steps. Mark unrun checks as pending and include their commands.
+- Keep product requirements separate from implemented capabilities.
+- Do not install packages or change the environment just to complete a status audit.
 
 ## Current project status
 
-<callout icon="🧭" color="yellow_bg">
-<b>Implementation progress: 0%.</b> The previous project was deleted. No project repository, source code, application prototype or implementation milestone is currently counted as complete.
-</callout>
+Status labels: <b>Confirmed complete</b> means the outcome is supported by direct evidence; <b>In progress</b> means work has started but is unfinished; <b>Not started</b> means no implementation is present; <b>Needs verification</b> means artifacts exist but functionality is unconfirmed; <b>Blocked</b> means a specific issue prevents progress.
 
 | Area | Status |
 | --- | --- |
-| Previous project files and repository | Deleted by user; do not reuse or assume they exist |
-| VS Code | To be checked |
-| Git | To be checked again |
-| Python 3.15 | Selected project target; installation must be re-verified |
-| uv | To be checked again |
-| Flutter and Dart | Preferred client stack; installation must be re-verified |
-| Windows desktop build tools | To be checked |
-| Nez source repository | Not created |
-| Python core | Not created |
-| Flutter application | Not created |
-| Local AI runtime and models | Not installed or configured for this fresh project |
-| Orb and companion | Not implemented in this fresh project |
-| Voice, memory, security and execution tools | Not implemented |
+| Workspace and repository | Confirmed complete for checkout/path/status inspection: <code>D:\code\nezai</code>, branch <code>main</code> tracking <code>origin/main</code>; working tree was clean before this update and now contains only the five documentation changes listed in Git status. Remote URL and commit history need verification. |
+| Python project configuration | Confirmed complete as project metadata: <code>pyproject.toml</code>, <code>.python-version</code> (3.15.3), and <code>uv.lock</code> are present. Runtime behavior needs verification. |
+| Python package and CLI | Needs verification: minimal package and entry-point declaration, local <code>.venv</code>, package metadata and entry-point artifact are present; interpreter and CLI execution were not verified. |
+| Flutter and Dart | Not started for the application; <code>clients/flutter/</code> contains only <code>.gitkeep</code>. SDK availability needs verification. |
+| Tests | Not started; <code>tests/</code> contains only <code>.gitkeep</code>. |
+| Orchestrator, modes, AI, memory, voice, vision, security and computer-use | Not started; these are product requirements, not implemented capabilities. |
+| Windows build and Android client | Not started; no Flutter application is present to build. |
 
-Previously reported versions are historical reference only. They must not be treated as currently installed until checked on the machine.
+### Verified development environment
+
+Verified from the opened workspace and repository files:
+
+- Workspace path is <code>D:\code\nezai</code>.
+- Git reports branch <code>main</code> tracking <code>origin/main</code> with no working-tree changes at audit time.
+- <code>.python-version</code> specifies 3.15.3; <code>pyproject.toml</code> requires Python >=3.15.
+- A <code>.venv</code> directory, Python executable, installed-package metadata and <code>nez-core.exe</code> artifact are present.
+- <code>uv.lock</code> is present.
+
+Python/uv executable versions, environment synchronization, CLI output, Git remote URL, Flutter/Dart SDKs and Windows build tools were not verified. No runtime or tool-version commands were run for this audit.
+
+### Completed setup steps
+
+- Repository checkout, workspace root, branch and working-tree status confirmed.
+- Python project metadata and the minimal <code>nez_core</code> package/CLI declaration confirmed in tracked files.
+- Local environment and CLI artifacts confirmed present, but not confirmed runnable.
+- Repository directory scaffold and project documentation confirmed present.
+
+### In-progress steps
+
+- Verify the existing Python environment and CLI without syncing/installing packages.
+- Verify Git remote configuration and tool availability before desktop setup.
+
+### Pending / not-started steps
+
+- Verify Python and uv versions and run the existing CLI artifact without syncing or installing packages.
+- Add and run focused tests for the Python package.
+- Verify Flutter, Dart and Windows build tools; create a Flutter app only as a later implementation step.
+- Implement the orchestrator, model boundary and remaining product capabilities in tested increments.
+
+### Known blockers
+
+No external blocker is confirmed. Runtime and toolchain checks remain outstanding. A Windows Flutter build cannot yet be attempted because the repository has no Flutter application. No step is currently marked Blocked.
+
+<b>Out-of-scope metadata discrepancy:</b> <code>pyproject.toml</code> still describes the package as “Nez AI”; the current product name is Nez. It was not changed because this task is documentation-only.
+
+### Verification commands still pending
+
+Run from <code>D:\code\nezai</code> in PowerShell. These checks have not been run as part of this audit:
+
+```powershell
+git status --short --branch
+git remote -v
+.\.venv\Scripts\python.exe --version
+uv --version
+.\.venv\Scripts\nez-core.exe
+flutter --version
+dart --version
+flutter doctor -v
+```
+
+The Flutter commands check tool availability only; a Windows build remains pending until a Flutter app exists.
 
 ## Development roadmap
 
-### Step 01 — Prepare the development environment
+### Step 01 — Verify the development environment
 
-<b>Status:</b> Not started
+<b>Status:</b> In progress — workspace and project files are confirmed; executable and SDK checks remain pending.
 
-<b>Goal:</b> Confirm that the required tools are installed and working.
+<b>Goal:</b> Confirm that the configured project environment and required Windows development tools are available and working.
 
 Planned checks:
 
-1. Visual Studio Code opens.
-2. Git is available in the VS Code terminal.
-3. Python 3.15 is available.
-4. uv is available.
-5. Flutter and Dart are available.
-6. Windows desktop build tools are available.
+1. Verify Git status, branch and remote configuration.
+2. Verify the project Python interpreter and uv.
+3. Run the existing <code>nez-core.exe</code> entry-point artifact directly, without triggering an environment sync.
+4. Check Flutter, Dart and Windows build tooling before beginning desktop work.
 
-Do not install or reinstall tools until we check what is already present.
+### Step 02 — Verify repository configuration
 
-### Step 02 — Create the Nez project folder and Git repository
+<b>Status:</b> In progress — checkout and current branch/status are confirmed; remote configuration and commit history remain unverified.
 
-<b>Status:</b> Not started
+<b>Goal:</b> Confirm the existing repository's remote and history. Do not create another project directory or reinitialize Git.
 
-<b>Goal:</b> Create a clean project directory and initialise version control.
+### Step 03 — Verify the Python 3.15 environment
 
-Planned actions:
+<b>Status:</b> Needs verification — project configuration and local environment artifacts exist; usable/synchronized state is unconfirmed.
 
-1. Choose the project location.
-2. Create the <code>nez</code> folder.
-3. Open that folder in VS Code.
-4. Initialise Git.
-5. Add a minimal README and .gitignore.
-6. Make and verify the first commit.
-
-### Step 03 — Create the Python 3.15 environment
-
-<b>Status:</b> Not started
-
-<b>Goal:</b> Create a clean Python project managed by uv.
+<b>Goal:</b> Verify the existing Python project and environment managed by uv; do not recreate or modify it during the audit.
 
 Planned actions:
 
-1. Initialise the Python project.
-2. Create the virtual environment.
-3. Verify the interpreter path and version.
-4. Add only the initial development tools.
-5. Run a minimal Python test.
+1. Verify the interpreter path and version.
+2. Run the existing CLI entry-point artifact directly.
+3. Record any actual runtime error; do not synchronize or install dependencies as part of this audit.
 
 Python 3.15 remains the selected target. Validate dependency compatibility as each dependency is introduced. Do not downgrade or add another Python version without evidence of a specific blocker.
 
 ### Step 04 — Create the Flutter Windows application
 
-<b>Status:</b> Not started
+<b>Status:</b> Not started — <code>clients/flutter/</code> is a placeholder only.
 
 <b>Goal:</b> Build the smallest working Nez desktop application.
 
@@ -179,10 +201,18 @@ For every step, record:
 - Problems and how they were resolved.
 - Next step.
 
-A step becomes <b>Complete</b> only after the user runs it and the result is verified. If something fails, mark it <b>Blocked</b> or <b>In progress</b>, record the error and resolve it before moving forward.
+A step becomes <b>Complete</b> only when repository or runtime evidence verifies its outcome. If a command has not been run, mark the check pending. If something fails, mark it <b>Blocked</b> or <b>In progress</b> and record the exact error.
 
-## Immediate next action
+## Next recommended action
 
-Start with Step 01. Check whether Visual Studio Code is installed and opens successfully. Then verify the development tools one at a time from its integrated PowerShell terminal.
+From <code>D:\code\nezai</code>, run <code>.\.venv\Scripts\python.exe --version</code>, <code>uv --version</code> and <code>.\.venv\Scripts\nez-core.exe</code>, then record the actual output. These read-only checks do not sync or install packages and are still pending.
 
-Do not create the repository or install dependencies until the environment audit is complete.
+## Progress history
+
+### 25 December 2026 — Repository and documentation audit
+
+- Confirmed the opened workspace and repository root are <code>D:\code\nezai</code>.
+- Inspected the tracked tree, Markdown files, Git branch/status and Python project files.
+- Corrected the stale claim that the repository had been deleted and implementation was at zero.
+- Recorded setup conservatively; Python/uv runtime and Flutter/toolchain verification remain pending.
+- Synchronized current status across the README, technology reference, master guide and UX specification.

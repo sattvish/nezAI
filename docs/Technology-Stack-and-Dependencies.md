@@ -20,10 +20,10 @@ Core principles:
 | --- | --- | --- |
 | Shared client | Flutter + Dart | Preferred; validate with Windows proof of concept |
 | Backend / intelligence core | Python 3.15 | Selected project interpreter; validate package compatibility incrementally |
-| Python environment and packages | uv | Recommended |
+| Python environment and packages | uv | Selected; local environment artifacts exist, CLI/version not verified |
 | Version control | Git | Required |
-| IDE | Kiro IDE | Selected; user confirmed installed |
-| Windows build tools | Visual Studio Community, Desktop development with C++ | In progress; verify after install |
+| IDE | Visual Studio Code | Current workspace is open at `D:\code\nezai` |
+| Windows build tools | Visual Studio Community, Desktop development with C++ | Not verified; no Flutter Windows app exists yet |
 | Orchestration | LangGraph | Initial recommendation |
 | Data validation | Pydantic | Recommended |
 | Local model runtime | Ollama on Windows | Initial recommendation |
@@ -52,14 +52,14 @@ Python and Dart are the primary languages for the first Windows milestone. Do no
 
 | Tool | Purpose | Timing |
 | --- | --- | --- |
-| Kiro IDE | Main editor and AI-assisted development environment | Selected |
-| Python 3.15 | Backend runtime | Detected; selected project target. Create project environment and validate dependencies |
-| uv | Python environment and dependency management | Verify/install |
-| Git | Source control | Verify/install |
-| Flutter SDK | Cross-platform client framework | Currently being extracted |
-| Dart SDK | Flutter language; included with Flutter | Verify with Flutter |
-| Visual Studio Community + Desktop development with C++ | Windows Flutter desktop build toolchain | Currently installing |
-| Android Studio + Android SDK | Android builds and emulator | Android phase |
+| Visual Studio Code | Editor; opened workspace | Confirmed workspace path: `D:\code\nezai` |
+| Python 3.15 | Backend runtime | `.python-version` specifies 3.15.3; executable version/run not verified |
+| uv | Python environment and dependency management | `uv.lock` exists; CLI availability/version and sync state not verified |
+| Git | Source control | Branch `main` tracks `origin/main`; status was clean before this documentation update, with only Markdown files changed since. Remote URL/history not verified |
+| Flutter SDK | Cross-platform client framework | Not verified; no Flutter app manifest/source is present |
+| Dart SDK | Flutter language; included with Flutter | Not verified |
+| Visual Studio C++ workload | Windows Flutter desktop build toolchain | Not verified; no Flutter app exists to build |
+| Android Studio + Android SDK | Android builds and emulator | Later platform phase; not verified |
 | Docker Compose | Optional local infrastructure | Only if needed |
 
 Development quality tools:
@@ -394,7 +394,7 @@ This is a proposed logical layout. Adjust it as module boundaries become clear w
 
 ## 21. Installation and implementation order
 
-1. <b>Development foundation:</b> Python 3.15, uv, Git, Flutter, Dart, Visual Studio C++ build tools and Kiro. Validate package compatibility incrementally.
+1. <b>Development foundation:</b> Verify the existing Python 3.15/uv environment and Git configuration; verify Flutter, Dart and Visual Studio C++ build tools before starting the Windows client. Validate package compatibility incrementally.
 2. <b>Repository and proof of concept:</b> create Git repository, Python environment, initial Flutter Windows app, core contracts and tests.
 3. <b>AI foundation:</b> install Ollama, benchmark local models, add Pydantic, LangGraph and model-provider interfaces.
 4. <b>Backend and memory:</b> add FastAPI/Uvicorn if needed, SQLite, FTS5 and aiosqlite.
@@ -434,21 +434,25 @@ Keep these as proposals until tested:
 
 ## 24. Current setup status
 
-Status is deliberately conservative. A tool is not marked complete merely because installation has started.
+Status is based on the repository audit on 25 December 2026. File presence is not treated as proof that a tool or runtime works. The canonical progress log is [Development-Progress-Log.md](Development-Progress-Log.md).
 
 | Component | Current status |
 | --- | --- |
-| Kiro IDE | User confirmed installed |
-| Python | Python 3.15 detected; selected as project target. Dependency compatibility remains to be validated |
-| Git | Verified: [2.56.0.windows](http://2.56.0.windows).4 |
-| uv | Verified: 0.13.16 |
-| Flutter SDK | Verified: 3.50.3 |
-| Dart | Verified: 3.14.3 stable |
-| Visual Studio Community 2026 + C++ workload | Flutter Doctor Windows desktop toolchain check passes |
+| Workspace | Confirmed: `D:\code\nezai` |
+| Git checkout | Present on branch `main`, tracking `origin/main`; status was clean before this documentation update, with only Markdown files changed since. Remote URL and commit history still need verification |
+| Python project | `pyproject.toml` exists, requires Python >=3.15, and declares no runtime dependencies |
+| Python target | `.python-version` specifies 3.15.3; actual interpreter version and compatibility remain to be checked |
+| Python environment | `.venv`, interpreter/package metadata and CLI artifacts are present; environment synchronization and execution are unverified |
+| uv | `uv.lock` is present; uv command/version and lock synchronization are unverified |
+| Python package entry point | `nez-core` is declared in `pyproject.toml`; its output has not been run/verified |
+| Flutter and Dart | Not verified; `clients/flutter/` contains only `.gitkeep` |
+| Windows desktop toolchain | Not verified; there is no Flutter project to build |
+| Tests | No test files are present; `tests/` contains only `.gitkeep` |
 | Ollama and models | Not started |
-| Project repository | Not created |
+| Orchestrator and product capabilities | Not started; documented as product requirements |
+| Android toolchain/client | Not started; Android is the second platform phase |
 
-<b>Next verification:</b> create the Nez repository and a Python 3.15 project environment with uv. Validate each required dependency on Python 3.15 as it is added. The Flutter Android toolchain remains unconfigured and will be needed before Android builds, but it does not block the Windows desktop proof of concept.
+<b>Next verification:</b> from `D:\code\nezai`, run `.\.venv\Scripts\python.exe --version`, `uv --version`, and `.\.venv\Scripts\nez-core.exe`; record the actual output without syncing or installing packages. Then check `git remote -v`, `flutter --version`, `dart --version` and `flutter doctor -v`. These commands have not been run for this audit.
 
 ---
 

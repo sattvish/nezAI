@@ -1,163 +1,96 @@
-﻿# Nez AI
+# Nez
 
-**A Local-First Personal AI Operating Environment**
+**A local-first Personal AI Operating Environment**
 
-Nez is a personal AI operating environment designed to bring intelligent assistance, automation, and personalized workflows into one unified experience.
+Nez is intended to bring intelligent assistance, specialist workflows and user-controlled automation into one integrated environment. Product direction is Windows desktop first, Android second, with macOS and iOS as later targets.
 
-The goal is to build an assistant that understands user intent, adapts to different tasks, works across applications, and keeps the user in control of their data and actions.
+The architecture is a modular monolith with one central orchestrator coordinating reusable specialist workflows. Flutter is the preferred cross-platform UI, and Python is the preferred intelligence/core language, managed with `uv`.
 
-Windows desktop is the initial development target, followed by Android. macOS and iOS are future platform targets.
+## Product direction
 
-## Vision
+- One assistant with General, Design, Coding, Research, Creator, Productivity and Learning modes.
+- Automatic mode selection by default, with a user-controlled manual override.
+- Local AI by default; every individual cloud AI request requires explicit user approval.
+- Sensitive actions require separate approval.
+- The model must not receive unrestricted operating-system control. An independent security and permission layer authorizes actions.
+- The floating companion/orb, voice activation, memory, vision and computer-use capabilities are requirements, not implemented features.
 
-Build one intelligent environment that can assist with everyday tasks, research, productivity, design, coding, learning, and automation.
+## Platform rollout
 
-Nez is intended to work locally by default, with cloud AI capabilities available when explicitly authorized by the user.
+| Platform | Priority | Status |
+| --- | --- | --- |
+| Windows desktop | First | Project scaffold exists; Flutter app and Windows build are not started |
+| Android | Second | Planned |
+| macOS | Later | Planned |
+| iOS | Later | Planned |
 
-## Core Capabilities
+## Repository structure
 
-The planned capabilities include:
-
-- **Central Orchestrator:** Understands requests and coordinates specialist workflows.
-- **Assistant Modes:** General, Design, Coding, Research, Creator, Productivity, and Learning.
-- **Memory:** Maintains useful context and user preferences.
-- **Voice:** Supports natural voice interaction and local wake-word detection.
-- **Vision:** Enables visual understanding and interaction.
-- **Tools:** Connects assistant capabilities with applications and system workflows.
-- **Security:** Controls permissions, sensitive actions, and user approvals.
-
-These are product goals, not currently implemented features.
-
-## Platforms
-
-| Platform        | Priority | Status                             |
-| --------------- | -------- | ---------------------------------- |
-| Windows Desktop | First    | Development foundation initialized |
-| Android         | Second   | Planned                            |
-| macOS           | Future   | Planned                            |
-| iOS             | Future   | Planned                            |
-
-## Project Architecture
+The folders below are present in the checkout. Most feature folders are placeholders; their presence does not mean the corresponding application modules exist.
 
 ```text
 nezai/
-├── agents/          # Specialist agents and workflows
-├── ai/              # AI model integrations
+├── agents/             # Placeholder for specialist workflows
+├── ai/                 # Placeholder for model integrations
 ├── clients/
-│   ├── flutter/     # Flutter desktop and mobile clients
-│   └── native/      # Platform-specific native integrations
-├── core/            # Core application logic
-├── device_runtime/  # Device-specific runtime
-├── docs/            # Product and technical documentation
-├── infrastructure/  # Shared infrastructure
-├── memory/          # Memory management
-├── modes/           # Assistant modes
-├── packaging/       # Application packaging
-├── security/        # Security and permission controls
-├── services/        # Application services
+│   ├── flutter/        # Placeholder; no Flutter project yet
+│   └── native/         # Platform adapter placeholder
+├── core/               # Placeholder for shared application core
+├── device_runtime/     # Placeholder
+├── docs/               # Project, architecture and progress documentation
+├── infrastructure/     # Placeholder
+├── memory/             # Placeholder
+├── modes/              # Placeholder
+├── packaging/          # Placeholder
+├── security/           # Placeholder
+├── services/           # Placeholder
 ├── src/
-│   └── nez_core/    # Python core package
-├── tests/           # Automated tests
-├── tools/           # Tool integrations
-├── vision/          # Vision capabilities
-└── voice/           # Voice interaction
+│   └── nez_core/       # Minimal Python package scaffold
+├── tests/              # Placeholder; no test files yet
+├── tools/              # Placeholder
+├── vision/             # Placeholder
+└── voice/              # Placeholder
 ```
 
-## Technology Foundation
+## Technology direction
 
-| Technology  | Purpose                                      |
-| ----------- | -------------------------------------------- |
-| Python      | Core application and orchestration           |
-| UV          | Python environment and dependency management |
-| Flutter     | Cross-platform user interface                |
-| Dart        | Flutter application development              |
-| C++ / Win32 | Windows-specific native integrations         |
-| SQLite      | Planned local data storage                   |
+| Technology | Intended role | Current evidence |
+| --- | --- | --- |
+| Python 3.15 | Intelligence/core | `.python-version` specifies 3.15.3; runtime not verified |
+| `uv` | Python environment and dependency management | `uv.lock` and local environment artifacts exist; CLI/sync not verified |
+| Flutter + Dart | Preferred cross-platform UI | No Flutter application is present; SDK/toolchain not verified |
+| Git | Version control | Branch `main` tracks `origin/main`; remote URL/history not verified |
 
-Additional AI frameworks, models, and integrations will be introduced when required by specific development milestones.
+See [Technology Stack and Dependencies](docs/Technology-Stack-and-Dependencies.md) for proposed technologies and validation gates.
 
-## Development Principles
+## Current implementation status
 
-1. Local-first by default.
-2. Cloud AI requires explicit user consent.
-3. Sensitive actions require separate approval.
-4. The model may propose actions but must not directly execute unrestricted system commands.
-5. Keep the initial architecture modular and maintainable.
-6. Avoid unnecessary dependencies and premature complexity.
-7. Verify every development milestone before proceeding.
+The repository is an early scaffold. No completion percentage is asserted.
 
-## Current Development Status
+**Confirmed present:** Git checkout and scaffold; Python project metadata; a minimal `nez_core` package/CLI declaration; local virtual-environment and CLI artifacts; project documentation.
 
-**Foundation initialized.**
+**Needs verification:** Python/uv versions and whether the existing CLI artifact runs; Git remote configuration/history; Flutter, Dart and Windows build-tool availability.
 
-Completed:
+**Not started:** Flutter application, tests, orchestrator, model integration, modes, memory, security enforcement, voice, vision, orb and computer-use capabilities.
 
-- Initial project directory structure.
-- Python 3.15.3 environment.
-- UV project initialization.
-- Python package initialization.
-- Basic command-line entry point.
-- Git and GitHub repository setup.
-- Initial project documentation.
+The canonical status, evidence, pending checks and next action are in [Development Progress Log](docs/Development-Progress-Log.md). Product architecture and requirements are in [Nez](docs/Nez.md).
 
-Not yet implemented:
+## Getting started
 
-- Flutter desktop application.
-- Python application orchestration.
-- Flutter-to-Python communication.
-- AI model integration.
-- Conversation management.
-- Memory, voice, vision, and automation capabilities.
+The following are the intended Python scaffold commands; their execution has not been verified in the current audit. Run them from the repository root after confirming the local `uv` installation:
 
-## Getting Started
-
-### Prerequisites
-
-- Python 3.15.3
-- UV
-- Git
-
-Flutter and Dart will be required when beginning desktop client development.
-
-### Setup
-
-Clone the repository:
-
-```bash
-git clone https://github.com/sattvish/nezAI.git
-cd nezAI
-```
-
-Synchronize the Python environment:
-
-```bash
+```powershell
 uv sync
-```
-
-Run the current Python package:
-
-```bash
 uv run nez-core
 ```
 
-Expected output:
+The declared entry point calls `nez_core.main()`, which prints `Hello from Nez Core!`; the command output has not yet been verified. No Flutter build command is currently applicable because no Flutter app exists.
 
-```text
-Hello from Nez Core!
-```
+## Development principles
 
-## Development Workflow
-
-Nez is being developed incrementally.
-
-Each milestone must have:
-
-- A clearly defined objective.
-- A working implementation.
-- Verification through appropriate tests.
-- Updated documentation.
-- A Git commit when the milestone is complete.
-
----
-
-**Nez AI is under active development.** Its architecture and capabilities will evolve as each milestone is implemented and verified.
+1. Keep local processing the default.
+2. Require explicit approval for every cloud AI request and separate approval for sensitive actions.
+3. Keep security and permission enforcement independent of model instructions.
+4. Use scoped tools; never give a model unrestricted operating-system control.
+5. Verify each milestone before marking it complete.
+6. Keep the initial architecture modular and avoid unnecessary dependencies.

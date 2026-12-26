@@ -980,29 +980,22 @@ Use in the application shell/About screen, not as a persistent overlay on the or
 
 ## 10. What is documented as built versus planned
 
-The latest development progress record documents initial environment/tooling verification, not a completed assistant. The UI must not imply the following proposed product features are already working.
+The repository audit on 25 December 2026 found an early Python scaffold, not a completed assistant. Tool/runtime availability and execution still need verification. The UI must not imply the following proposed product features are already working. See [Development-Progress-Log.md](Development-Progress-Log.md) for the canonical status and pending checks.
 
 | Component | Documented status |
 | --- | --- |
-| Kiro IDE | Installed and confirmed |
-| Python 3.15 | Detected and selected |
-| uv | Verified, version 0.13.16 |
-| Git | Verified, version [2.56.0.windows](http://2.56.0.windows).4 |
-| Flutter | Verified, version 3.50.3 |
-| Dart | Verified, version 3.14.3 |
-| Windows desktop toolchain | Flutter Doctor check passes |
-| Python project environment | Still to be created/validated |
-| Nez repository | Not created |
+| Workspace | Confirmed at `D:\code\nezai` |
+| Git checkout | Branch `main` tracks `origin/main`; status was clean before this documentation update, with only Markdown files changed since. Remote URL/history not verified |
+| Python project configuration | Present; `.python-version` specifies 3.15.3. Runtime not verified |
+| Python environment artifacts | `.venv`, package metadata and CLI artifact are present; synchronization/execution not verified |
+| uv | `uv.lock` is present; command/version not verified |
+| Flutter and Dart | Not verified; no Flutter app is present |
+| Windows desktop toolchain | Not verified; no Flutter app exists to build |
+| Tests | Not started; no test files are present |
 | Ollama and AI models | Not started |
-| Android toolchain | Not configured |
-| Flutter Windows proof of concept | Still to be completed |
-| Floating orb | Planned |
-| Wake-word detection | Not selected or implemented |
-| Chat and orchestrator | Planned |
-| Memory system | Planned |
-| Security gateway | Planned |
-| Browser and desktop automation | Planned |
-| Voice and vision | Planned |
+| Android client/toolchain | Not started; later platform phase |
+| Flutter Windows application | Not started |
+| Floating orb, wake-word, chat/orchestrator, memory, security gateway, browser/desktop automation, voice and vision | Product requirements; not implemented |
 
 Open decisions include final model choices, wake-word engine, cloud providers, permission matrix and synchronization architecture. UI prototypes may simulate states, but simulated states must not be mistaken for functioning backends.
 

@@ -281,14 +281,14 @@ User input on an available client → local device runtime → central intellige
 
 ## 8. Recommended technology stack
 
-This is the current recommended stack, not a claim that packages have already been installed. Package versions and compatibility must be pinned and tested when the project repository is created.
+This is the recommended stack, not a claim that packages have already been installed. The repository now exists; package versions and compatibility must be validated as dependencies are introduced.
 
 ### 8.1 Core development
 
-- Python 3.15 — current project interpreter target, subject to dependency compatibility checks
+- Python 3.15 — project requirement is >=3.15; `.python-version` specifies 3.15.3. Runtime and dependency compatibility still need verification.
 - uv — Python project and dependency management
 - Git — version control
-- Kiro IDE — primary editor and AI-assisted development environment (selected; not a runtime dependency)
+- Visual Studio Code — current editor workspace; not a runtime dependency
 - Ruff — linting and formatting
 - Pyright — static type checking
 - pytest — testing
@@ -1017,4 +1017,4 @@ Nez \| UI/UX Design Specification
 
 Update this guide when a decision is explicitly confirmed, a technical choice is changed after testing, or a new requirement materially changes the product. When changing a decision, record the new decision and what it supersedes. Keep implementation status separate from planned scope.
 
-<b>Current status:</b> Architecture and technology direction consolidated. Initial development setup has started; Kiro IDE has been selected and confirmed as installed. Other development tools and implementation steps remain pending verification. Sections 18–20 have been reconstructed from the earlier UI screen inventory and existing architecture decisions; their original wording was not recovered.
+<b>Current status:</b> Product direction and architecture are documented. The repository contains an early Python scaffold and local environment artifacts; runtime/toolchain checks and all product capabilities remain unverified or not started. See [Development-Progress-Log.md](Development-Progress-Log.md) for the evidence-based implementation status and pending verification commands. Sections 18–20 have been reconstructed from the earlier UI screen inventory and existing architecture decisions; their original wording was not recovered.
