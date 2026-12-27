@@ -229,6 +229,183 @@ class TestOllamaProvider(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(captured["think"])
 
+    async def test_generate_stream_sends_streaming_request(self):
+        captured = {}
+
+        async def handler(request):
+            captured.update(json.loads(request.content))
+
+            return httpx.Response(
+                200,
+                content=(
+                    b'{"message":{"role":"assistant","content":"Hello"}}\n'
+                    b'{"message":{"role":"assistant","content":" Nez"}}\n'
+                    b'{"message":{"role":"assistant","content":""},"done":true}\n'
+                ),
+            )
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            chunks = [
+                chunk
+                async for chunk in provider.generate_stream("Hello")
+            ]
+        finally:
+            await client.aclose()
+
+        self.assertEqual(chunks, ["Hello", " Nez"])
+        self.assertTrue(captured["stream"])
+        self.assertEqual(captured["model"], "test-model")
+
+    async def test_generate_stream_preserves_chunk_whitespace(self):
+        async def handler(request):
+            return httpx.Response(
+                200,
+                content=(
+                    b'{"message":{"role":"assistant","content":"Hello"}}\n'
+                    b'{"message":{"role":"assistant","content":" "}}\n'
+                    b'{"message":{"role":"assistant","content":"world"}}\n'
+                ),
+            )
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            chunks = [
+                chunk
+                async for chunk in provider.generate_stream("Hello")
+            ]
+        finally:
+            await client.aclose()
+
+        self.assertEqual(chunks, ["Hello", " ", "world"])
+
+    async def test_generate_stream_rejects_empty_message(self):
+        provider = OllamaProvider(model="test-model")
+
+        with self.assertRaises(ValueError):
+            async for _ in provider.generate_stream(" "):
+                pass
+
+    async def test_generate_stream_rejects_invalid_json(self):
+        async def handler(request):
+            return httpx.Response(
+                200,
+                content=b"not-json\n",
+            )
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            with self.assertRaises(OllamaResponseError):
+                async for _ in provider.generate_stream("Hello"):
+                    pass
+        finally:
+            await client.aclose()
+
+    async def test_generate_stream_rejects_empty_response(self):
+        async def handler(request):
+            return httpx.Response(
+                200,
+                content=(
+                    b'{"message":{"role":"assistant","content":""},"done":true}\n'
+                ),
+            )
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            with self.assertRaises(OllamaResponseError):
+                async for _ in provider.generate_stream("Hello"):
+                    pass
+        finally:
+            await client.aclose()
+
+    async def test_generate_stream_handles_server_error(self):
+        async def handler(request):
+            return httpx.Response(
+                500,
+                json={"error": "Internal server error"},
+            )
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            with self.assertRaises(OllamaProviderError):
+                async for _ in provider.generate_stream("Hello"):
+                    pass
+        finally:
+            await client.aclose()
+
+    async def test_generate_stream_handles_connection_error(self):
+        async def handler(request):
+            raise httpx.ConnectError("Connection refused")
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            with self.assertRaises(OllamaUnavailableError):
+                async for _ in provider.generate_stream("Hello"):
+                    pass
+        finally:
+            await client.aclose()
+
+    async def test_generate_stream_handles_timeout(self):
+        async def handler(request):
+            raise httpx.ReadTimeout("Request timed out")
+
+        client = httpx.AsyncClient(
+            transport=httpx.MockTransport(handler)
+        )
+        provider = OllamaProvider(
+            model="test-model",
+            client=client,
+        )
+
+        try:
+            with self.assertRaises(OllamaTimeoutError):
+                async for _ in provider.generate_stream("Hello"):
+                    pass
+        finally:
+            await client.aclose()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,13 @@
+
 import asyncio
 from dataclasses import dataclass
 
 from nez_core.config import AppConfig
+from nez_core.devices import (
+    DeviceIdentity,
+    DeviceIdentityStore,
+    DeviceRegistry,
+)
 from nez_core.logging_config import configure_logging, get_logger
 from nez_core.orchestrator.engine import OrchestratorEngine
 from nez_core.orchestrator.models import AIRequest
@@ -10,17 +16,19 @@ from nez_core.providers import MockAIProvider, OllamaProvider
 
 @dataclass(slots=True)
 class NezApplication:
-    """Initialized Nez application and its AI engine."""
+    """Initialized Nez application and its shared services."""
 
     config: AppConfig
     engine: OrchestratorEngine
+    device_identity_store: DeviceIdentityStore | None = None
+    device_registry: DeviceRegistry | None = None
+    device_identity: DeviceIdentity | None = None
 
 
 def create_app() -> NezApplication:
-    """Initialize Nez and select its configured AI provider."""
+    """Initialize Nez and its configured services."""
 
     config = AppConfig.from_environment()
-
     configure_logging(config)
 
     logger = get_logger("nez")
@@ -42,6 +50,13 @@ def create_app() -> NezApplication:
 
     engine = OrchestratorEngine(provider=provider)
 
+    device_identity_store = DeviceIdentityStore()
+    device_identity = device_identity_store.load_or_create()
+
+    device_registry = DeviceRegistry(
+        storage_directory=device_identity_store.storage_directory,
+    )
+
     logger.info("%s application initialized", config.app_name)
     logger.info("Environment: %s", config.environment)
     logger.info("AI provider: %s", config.ai_provider)
@@ -49,9 +64,18 @@ def create_app() -> NezApplication:
     if config.ai_provider == "ollama":
         logger.info("AI model: %s", config.ollama_model)
 
+    logger.info(
+        "Nez device initialized: %s (%s)",
+        device_identity.device_name,
+        device_identity.device_id,
+    )
+
     return NezApplication(
         config=config,
         engine=engine,
+        device_identity_store=device_identity_store,
+        device_registry=device_registry,
+        device_identity=device_identity,
     )
 
 
@@ -70,14 +94,10 @@ async def process_message(
 def main() -> None:
     """Initialize the Nez application."""
 
-    app = create_app()
+    create_app()
 
     logger = get_logger("nez")
     logger.info("Nez AI engine is ready.")
-
-    # The desktop client will communicate with this engine
-    # through a dedicated application interface in a later milestone.
-    # This entry point currently initializes the backend only.
 
 
 if __name__ == "__main__":

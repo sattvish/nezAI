@@ -20,6 +20,14 @@ class ChatController extends ChangeNotifier {
   bool _isSending = false;
   bool get isSending => _isSending;
 
+  /// True while waiting for the first assistant response token.
+  bool get isWaitingForResponse {
+    if (!_isSending || _messages.isEmpty) return false;
+
+    final latestMessage = _messages.last;
+    return latestMessage.isUser || latestMessage.content.isEmpty;
+  }
+
   String? _error;
   String? get error => _error;
 
@@ -59,20 +67,11 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final response = await _service.sendMessage(message);
-
-      if (!response.success) {
-        throw Exception('The backend could not complete this request.');
+      if (_service is StreamingChatService) {
+        await _sendStreamingMessage(_service as StreamingChatService, message);
+      } else {
+        await _sendStandardMessage(message);
       }
-
-      _messages.add(
-        ChatMessage(
-          role: ChatRole.assistant,
-          content: response.content,
-          timestamp: DateTime.now(),
-          requestId: response.requestId,
-        ),
-      );
 
       _backendStatus = BackendStatus.connected;
     } catch (exception) {
@@ -82,6 +81,107 @@ class ChatController extends ChangeNotifier {
       _isSending = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _sendStandardMessage(String message) async {
+    final response = await _service.sendMessage(message);
+
+    if (!response.success) {
+      throw Exception('The backend could not complete this request.');
+    }
+
+    _messages.add(
+      ChatMessage(
+        role: ChatRole.assistant,
+        content: response.content,
+        timestamp: DateTime.now(),
+        requestId: response.requestId,
+      ),
+    );
+
+    notifyListeners();
+  }
+
+  Future<void> _sendStreamingMessage(
+    StreamingChatService service,
+    String message,
+  ) async {
+    final assistantIndex = _messages.length;
+
+    _messages.add(
+      ChatMessage(
+        role: ChatRole.assistant,
+        content: '',
+        timestamp: DateTime.now(),
+      ),
+    );
+
+    var receivedCompletion = false;
+
+    try {
+      await for (final event in service.streamMessage(message)) {
+        switch (event.type) {
+          case 'start':
+            _updateAssistantMessage(assistantIndex, requestId: event.requestId);
+            break;
+
+          case 'token':
+            final content = event.content;
+
+            if (content == null) {
+              throw Exception('The streaming response contains no content.');
+            }
+
+            _updateAssistantMessage(assistantIndex, appendedContent: content);
+            break;
+
+          case 'complete':
+            receivedCompletion = true;
+
+            if (event.requestId != null) {
+              _updateAssistantMessage(
+                assistantIndex,
+                requestId: event.requestId,
+              );
+            }
+            break;
+
+          default:
+            throw Exception(
+              'The backend sent an unknown streaming event: ${event.type}',
+            );
+        }
+      }
+
+      if (!receivedCompletion) {
+        throw Exception('The response stream ended unexpectedly.');
+      }
+    } catch (_) {
+      if (_messages[assistantIndex].content.isEmpty) {
+        _messages.removeAt(assistantIndex);
+      }
+
+      rethrow;
+    }
+  }
+
+  void _updateAssistantMessage(
+    int index, {
+    String? appendedContent,
+    String? requestId,
+  }) {
+    if (index < 0 || index >= _messages.length) return;
+
+    final current = _messages[index];
+
+    _messages[index] = ChatMessage(
+      role: ChatRole.assistant,
+      content: current.content + (appendedContent ?? ''),
+      timestamp: current.timestamp,
+      requestId: requestId ?? current.requestId,
+    );
+
+    notifyListeners();
   }
 
   void clearConversation() {

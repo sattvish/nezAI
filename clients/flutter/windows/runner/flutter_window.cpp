@@ -2,6 +2,7 @@
 #include "flutter_window.h"
 
 #include <dwmapi.h>
+#include <windowsx.h>
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +20,19 @@ constexpr UINT_PTR kWindowAnimationTimerId = 1001;
 constexpr UINT kWindowAnimationIntervalMs = 16;
 constexpr ULONGLONG kWindowAnimationDurationMs = 280;
 
+constexpr int kPanelLogicalMinWidth = 360;
+constexpr int kPanelLogicalMinHeight = 420;
+constexpr int kResizeBorderLogical = 8;
+
+constexpr int kDefaultPanelLogicalWidth = 440;
+constexpr int kDefaultPanelLogicalHeight = 640;
+
+constexpr int kOrbLogicalWidth = 144;
+constexpr int kOrbLogicalHeight = 144;
+
+constexpr wchar_t kChildWindowOwnerProperty[] =
+    L"NezFlutterWindowOwner";
+
 }  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -31,7 +45,6 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
-  // Extend the DWM glass frame through the client area.
   MARGINS margins = {-1, -1, -1, -1};
   DwmExtendFrameIntoClientArea(GetHandle(), &margins);
 
@@ -72,6 +85,10 @@ bool FlutterWindow::OnCreate() {
 
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  if (!InstallChildWindowSubclass()) {
+    return false;
+  }
+
   flutter_controller_->engine()->SetNextFrameCallback([this]() {
     this->Show();
   });
@@ -79,6 +96,113 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->ForceRedraw();
 
   return true;
+}
+
+bool FlutterWindow::InstallChildWindowSubclass() {
+  if (!flutter_controller_ || !flutter_controller_->view()) {
+    return false;
+  }
+
+  HWND child = flutter_controller_->view()->GetNativeWindow();
+
+  if (child == nullptr) {
+    return false;
+  }
+
+  if (!SetPropW(
+          child,
+          kChildWindowOwnerProperty,
+          reinterpret_cast<HANDLE>(this))) {
+    return false;
+  }
+
+  SetLastError(0);
+
+  const LONG_PTR previous_proc = SetWindowLongPtrW(
+      child,
+      GWLP_WNDPROC,
+      reinterpret_cast<LONG_PTR>(&FlutterWindow::ChildWindowProc));
+
+  if (previous_proc == 0 && GetLastError() != 0) {
+    RemovePropW(child, kChildWindowOwnerProperty);
+    return false;
+  }
+
+  child_window_ = child;
+  child_original_proc_ = reinterpret_cast<WNDPROC>(previous_proc);
+
+  return child_original_proc_ != nullptr;
+}
+
+void FlutterWindow::RemoveChildWindowSubclass() {
+  if (child_window_ != nullptr) {
+    if (child_original_proc_ != nullptr &&
+        IsWindow(child_window_)) {
+      SetWindowLongPtrW(
+          child_window_,
+          GWLP_WNDPROC,
+          reinterpret_cast<LONG_PTR>(child_original_proc_));
+    }
+
+    RemovePropW(child_window_, kChildWindowOwnerProperty);
+  }
+
+  child_window_ = nullptr;
+  child_original_proc_ = nullptr;
+}
+
+LRESULT CALLBACK FlutterWindow::ChildWindowProc(
+    HWND window,
+    UINT message,
+    WPARAM wparam,
+    LPARAM lparam) {
+  auto* owner = reinterpret_cast<FlutterWindow*>(
+      GetPropW(window, kChildWindowOwnerProperty));
+
+  if (owner != nullptr &&
+      message == WM_NCHITTEST &&
+      owner->panel_mode_ &&
+      !owner->window_animation_active_) {
+    HWND parent = owner->GetHandle();
+
+    RECT bounds{};
+
+    if (parent != nullptr &&
+        GetWindowRect(parent, &bounds)) {
+      const UINT dpi = GetDpiForWindow(parent);
+
+      const int border = std::max(
+          6,
+          MulDiv(
+              kResizeBorderLogical,
+              dpi == 0 ? USER_DEFAULT_SCREEN_DPI : dpi,
+              USER_DEFAULT_SCREEN_DPI));
+
+      const int x = GET_X_LPARAM(lparam);
+      const int y = GET_Y_LPARAM(lparam);
+
+      const bool near_left = x < bounds.left + border;
+      const bool near_right = x >= bounds.right - border;
+      const bool near_top = y < bounds.top + border;
+      const bool near_bottom = y >= bounds.bottom - border;
+
+      if (near_left || near_right || near_top || near_bottom) {
+        // Let the parent window perform native resize hit-testing.
+        return HTTRANSPARENT;
+      }
+    }
+  }
+
+  if (owner != nullptr && owner->child_original_proc_ != nullptr) {
+    return CallWindowProcW(
+        owner->child_original_proc_,
+        window,
+        message,
+        wparam,
+        lparam);
+  }
+
+  return DefWindowProcW(window, message, wparam, lparam);
 }
 
 void FlutterWindow::HandleBackendMethodCall(
@@ -277,23 +401,88 @@ bool FlutterWindow::SetWindowMode(const std::string& mode) {
     return false;
   }
 
+  const bool requesting_panel = mode == "panel";
+  const bool was_panel = panel_mode_;
+
   const UINT dpi = GetDpiForWindow(window);
-  const double scale_factor = dpi == 0 ? 1.0 : dpi / 96.0;
+  const UINT effective_dpi =
+      dpi == 0 ? USER_DEFAULT_SCREEN_DPI : dpi;
 
-  // Preserve the existing logical dimensions and orb glow area.
-  const int logical_width = mode == "orb" ? 144 : 440;
-  const int logical_height = mode == "orb" ? 144 : 640;
+  // Save the panel's intended size before switching back to orb mode.
+  // If an animation is active, use its destination rather than its
+  // intermediate dimensions.
+  if (was_panel && !requesting_panel) {
+    int physical_width = bounds.right - bounds.left;
+    int physical_height = bounds.bottom - bounds.top;
 
-  const int target_width =
-      static_cast<int>(std::round(logical_width * scale_factor));
+    if (window_animation_active_) {
+      physical_width = animation_target_width_;
+      physical_height = animation_target_height_;
+    }
 
-  const int target_height =
-      static_cast<int>(std::round(logical_height * scale_factor));
+    last_panel_width_ = MulDiv(
+        physical_width,
+        USER_DEFAULT_SCREEN_DPI,
+        effective_dpi);
+
+    last_panel_height_ = MulDiv(
+        physical_height,
+        USER_DEFAULT_SCREEN_DPI,
+        effective_dpi);
+
+    has_saved_panel_size_ =
+        last_panel_width_ > 0 && last_panel_height_ > 0;
+  }
+
+  int logical_width = kOrbLogicalWidth;
+  int logical_height = kOrbLogicalHeight;
+
+  if (requesting_panel) {
+    if (has_saved_panel_size_) {
+      logical_width = last_panel_width_;
+      logical_height = last_panel_height_;
+    } else {
+      logical_width = kDefaultPanelLogicalWidth;
+      logical_height = kDefaultPanelLogicalHeight;
+    }
+  }
+
+  int target_width = MulDiv(
+      logical_width,
+      effective_dpi,
+      USER_DEFAULT_SCREEN_DPI);
+
+  int target_height = MulDiv(
+      logical_height,
+      effective_dpi,
+      USER_DEFAULT_SCREEN_DPI);
+
+  if (requesting_panel) {
+    HMONITOR monitor = MonitorFromWindow(
+        window,
+        MONITOR_DEFAULTTONEAREST);
+
+    MONITORINFO monitor_info{};
+    monitor_info.cbSize = sizeof(monitor_info);
+
+    if (monitor != nullptr &&
+        GetMonitorInfoW(monitor, &monitor_info)) {
+      const int work_width =
+          monitor_info.rcWork.right - monitor_info.rcWork.left;
+
+      const int work_height =
+          monitor_info.rcWork.bottom - monitor_info.rcWork.top;
+
+      target_width = std::min(target_width, work_width);
+      target_height = std::min(target_height, work_height);
+    }
+  }
+
+  panel_mode_ = requesting_panel;
 
   const int current_width = bounds.right - bounds.left;
   const int current_height = bounds.bottom - bounds.top;
 
-  // Stop an existing animation before starting another.
   KillTimer(window, kWindowAnimationTimerId);
   window_animation_active_ = false;
 
@@ -359,7 +548,6 @@ void FlutterWindow::AnimateWindowStep() {
       static_cast<double>(elapsed) /
           static_cast<double>(kWindowAnimationDurationMs));
 
-  // Ease-out cubic: quick initial movement, gentle finish.
   const double inverse = 1.0 - progress;
   const double eased_progress = 1.0 - inverse * inverse * inverse;
 
@@ -381,7 +569,6 @@ void FlutterWindow::AnimateWindowStep() {
   const int final_height =
       completed ? animation_target_height_ : height;
 
-  // Keep the top-left corner fixed throughout the animation.
   if (!SetWindowPos(
           window,
           nullptr,
@@ -417,13 +604,15 @@ void FlutterWindow::OnDestroy() {
   }
 
   window_animation_active_ = false;
+  panel_mode_ = false;
+
+  RemoveChildWindowSubclass();
 
   backend_channel_.reset();
   window_channel_.reset();
 
   flutter_controller_.reset();
 
-  // Closing this handle terminates the owned Python backend.
   if (backend_job_ != nullptr) {
     CloseHandle(backend_job_);
     backend_job_ = nullptr;
@@ -437,12 +626,116 @@ LRESULT FlutterWindow::MessageHandler(
     UINT const message,
     WPARAM const wparam,
     LPARAM const lparam) noexcept {
-  // Handle our native resize animation before forwarding messages
-  // to Flutter's window procedure.
   if (message == WM_TIMER &&
       wparam == kWindowAnimationTimerId) {
     AnimateWindowStep();
     return 0;
+  }
+
+  if (message == WM_GETMINMAXINFO && panel_mode_) {
+    auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+
+    if (limits != nullptr) {
+      HMONITOR monitor = MonitorFromWindow(
+          hwnd,
+          MONITOR_DEFAULTTONEAREST);
+
+      MONITORINFO monitor_info{};
+      monitor_info.cbSize = sizeof(monitor_info);
+
+      if (monitor != nullptr &&
+          GetMonitorInfoW(monitor, &monitor_info)) {
+        const int work_width =
+            monitor_info.rcWork.right - monitor_info.rcWork.left;
+
+        const int work_height =
+            monitor_info.rcWork.bottom - monitor_info.rcWork.top;
+
+        const UINT dpi = GetDpiForWindow(hwnd);
+        const UINT effective_dpi =
+            dpi == 0 ? USER_DEFAULT_SCREEN_DPI : dpi;
+
+        const int requested_min_width = MulDiv(
+            kPanelLogicalMinWidth,
+            effective_dpi,
+            USER_DEFAULT_SCREEN_DPI);
+
+        const int requested_min_height = MulDiv(
+            kPanelLogicalMinHeight,
+            effective_dpi,
+            USER_DEFAULT_SCREEN_DPI);
+
+        limits->ptMinTrackSize.x =
+            std::min(requested_min_width, work_width);
+
+        limits->ptMinTrackSize.y =
+            std::min(requested_min_height, work_height);
+
+        limits->ptMaxTrackSize.x = work_width;
+        limits->ptMaxTrackSize.y = work_height;
+      }
+    }
+
+    return 0;
+  }
+
+  if (message == WM_NCHITTEST &&
+      panel_mode_ &&
+      !window_animation_active_) {
+    RECT bounds{};
+
+    if (GetWindowRect(hwnd, &bounds)) {
+      const UINT dpi = GetDpiForWindow(hwnd);
+
+      const int border = std::max(
+          6,
+          MulDiv(
+              kResizeBorderLogical,
+              dpi == 0 ? USER_DEFAULT_SCREEN_DPI : dpi,
+              USER_DEFAULT_SCREEN_DPI));
+
+      const int x = GET_X_LPARAM(lparam);
+      const int y = GET_Y_LPARAM(lparam);
+
+      const bool near_left = x < bounds.left + border;
+      const bool near_right = x >= bounds.right - border;
+      const bool near_top = y < bounds.top + border;
+      const bool near_bottom = y >= bounds.bottom - border;
+
+      if (near_top && near_left) {
+        return HTTOPLEFT;
+      }
+
+      if (near_top && near_right) {
+        return HTTOPRIGHT;
+      }
+
+      if (near_bottom && near_left) {
+        return HTBOTTOMLEFT;
+      }
+
+      if (near_bottom && near_right) {
+        return HTBOTTOMRIGHT;
+      }
+
+      if (near_left) {
+        return HTLEFT;
+      }
+
+      if (near_right) {
+        return HTRIGHT;
+      }
+
+      if (near_top) {
+        return HTTOP;
+      }
+
+      if (near_bottom) {
+        return HTBOTTOM;
+      }
+
+      return HTCLIENT;
+    }
   }
 
   if (flutter_controller_) {

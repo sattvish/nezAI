@@ -43,6 +43,15 @@ class FlutterWindow : public Win32Window {
   bool SetWindowMode(const std::string& mode);
   void AnimateWindowStep();
 
+  bool InstallChildWindowSubclass();
+  void RemoveChildWindowSubclass();
+
+  static LRESULT CALLBACK ChildWindowProc(
+      HWND window,
+      UINT message,
+      WPARAM wparam,
+      LPARAM lparam);
+
   flutter::DartProject project_;
 
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
@@ -55,6 +64,10 @@ class FlutterWindow : public Win32Window {
 
   HANDLE backend_job_ = nullptr;
 
+  HWND child_window_ = nullptr;
+  WNDPROC child_original_proc_ = nullptr;
+
+  bool panel_mode_ = false;
   bool window_animation_active_ = false;
   ULONGLONG window_animation_start_ = 0;
 
@@ -62,6 +75,11 @@ class FlutterWindow : public Win32Window {
   int animation_start_height_ = 0;
   int animation_target_width_ = 0;
   int animation_target_height_ = 0;
+
+  // Last panel dimensions, stored in logical pixels for DPI independence.
+  int last_panel_width_ = 0;
+  int last_panel_height_ = 0;
+  bool has_saved_panel_size_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

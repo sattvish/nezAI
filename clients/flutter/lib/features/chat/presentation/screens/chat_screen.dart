@@ -276,11 +276,17 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildMessages() {
+    final messages = controller.messages;
+    final visibleMessages = messages
+        .where((message) => message.isUser || message.content.isNotEmpty)
+        .toList();
+    final showThinking = controller.isWaitingForResponse;
+
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
-      itemCount: controller.messages.length + (controller.isSending ? 1 : 0),
+      itemCount: visibleMessages.length + (showThinking ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == controller.messages.length) {
+        if (index == visibleMessages.length && showThinking) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 16),
             child: Row(
@@ -303,7 +309,7 @@ class _ChatScreenState extends State<ChatScreen> {
           );
         }
 
-        return MessageBubble(message: controller.messages[index]);
+        return MessageBubble(message: visibleMessages[index]);
       },
     );
   }

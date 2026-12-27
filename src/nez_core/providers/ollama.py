@@ -1,4 +1,6 @@
-from typing import Any
+
+from typing import Any, AsyncIterator
+import json
 
 import httpx
 
@@ -48,12 +50,7 @@ class OllamaProvider:
         self.system_prompt = system_prompt
         self.thinking = thinking
 
-    async def generate(self, message: str) -> str:
-        """Generate a response using the configured Ollama model."""
-
-        if not message.strip():
-            raise ValueError("Message cannot be empty.")
-
+    def _build_payload(self, message: str, stream: bool) -> dict:
         messages = []
 
         if self.system_prompt:
@@ -67,12 +64,20 @@ class OllamaProvider:
             "content": message,
         })
 
-        payload = {
+        return {
             "model": self.model,
             "messages": messages,
-            "stream": False,
+            "stream": stream,
             "think": self.thinking,
         }
+
+    async def generate(self, message: str) -> str:
+        """Generate a complete response using Ollama."""
+
+        if not message.strip():
+            raise ValueError("Message cannot be empty.")
+
+        payload = self._build_payload(message, stream=False)
 
         try:
             if self._client is not None:
@@ -138,3 +143,108 @@ class OllamaProvider:
             )
 
         return content.strip()
+
+    async def generate_stream(
+        self,
+        message: str,
+    ) -> AsyncIterator[str]:
+        """Yield response text chunks as Ollama generates them."""
+
+        if not message.strip():
+            raise ValueError("Message cannot be empty.")
+
+        payload = self._build_payload(message, stream=True)
+        url = f"{self.base_url}/api/chat"
+
+        try:
+            if self._client is not None:
+                async with self._client.stream(
+                    "POST",
+                    url,
+                    json=payload,
+                ) as response:
+                    async for chunk in self._read_stream(response):
+                        yield chunk
+            else:
+                async with httpx.AsyncClient(
+                    timeout=self.timeout
+                ) as client:
+                    async with client.stream(
+                        "POST",
+                        url,
+                        json=payload,
+                    ) as response:
+                        async for chunk in self._read_stream(response):
+                            yield chunk
+
+        except httpx.ConnectError as exc:
+            raise OllamaUnavailableError(
+                "Could not connect to the Ollama service."
+            ) from exc
+
+        except httpx.TimeoutException as exc:
+            raise OllamaTimeoutError(
+                "Ollama request timed out."
+            ) from exc
+
+        except httpx.RequestError as exc:
+            raise OllamaProviderError(
+                f"Ollama request failed: {exc}"
+            ) from exc
+
+        except httpx.HTTPStatusError as exc:
+            raise OllamaProviderError(
+                f"Ollama returned HTTP {exc.response.status_code}."
+            ) from exc
+
+    async def _read_stream(
+        self,
+        response: httpx.Response,
+    ) -> AsyncIterator[str]:
+        """Parse Ollama's newline-delimited JSON response."""
+
+        response.raise_for_status()
+
+        received_content = False
+
+        async for line in response.aiter_lines():
+            if not line.strip():
+                continue
+
+            try:
+                data: Any = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise OllamaResponseError(
+                    "Ollama returned invalid streaming JSON."
+                ) from exc
+
+            if not isinstance(data, dict):
+                raise OllamaResponseError(
+                    "Ollama returned an unexpected streaming response."
+                )
+
+            if isinstance(data.get("error"), str):
+                raise OllamaProviderError(data["error"])
+
+            response_message = data.get("message")
+
+            if not isinstance(response_message, dict):
+                raise OllamaResponseError(
+                    "Ollama stream is missing the message object."
+                )
+
+            content = response_message.get("content")
+
+            if not isinstance(content, str):
+                raise OllamaResponseError(
+                    "Ollama stream contains invalid message content."
+                )
+
+            if content:
+                received_content = True
+                yield content
+
+        if not received_content:
+            raise OllamaResponseError(
+                "Ollama returned an empty or invalid response."
+            )

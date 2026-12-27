@@ -89,72 +89,86 @@ class _NezCompanionPanelState extends State<NezCompanionPanel>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 440,
-      height: 640,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: _background,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.48),
-            blurRadius: 30,
-            spreadRadius: 2,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+
+        // The native window shrinks to orb dimensions before AnimatedSwitcher
+        // finishes removing the outgoing panel. Do not lay out panel content
+        // inside that temporary, unusably small window.
+        if (width < 220 || height < 220) {
+          return const SizedBox.expand();
+        }
+
+        final compactHeader = width < 400;
+        final compactWelcome = height < 380;
+        final compactSpacing = width < 420 || height < 480;
+
+        return SizedBox(
+          width: width,
+          height: height,
+          child: Container(
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: _background,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: _border, width: 1),
+            ),
+            child: AnimatedBuilder(
+              animation: widget.controller,
+              builder: (context, _) {
+                return Column(
+                  children: [
+                    _buildEntrance(
+                      animation: _headerAnimation,
+                      begin: const Offset(0, -0.025),
+                      child: _buildHeader(compact: compactHeader),
+                    ),
+                    Expanded(
+                      child: _buildEntrance(
+                        animation: _contentAnimation,
+                        child: widget.controller.messages.isEmpty
+                            ? _buildWelcome(compact: compactWelcome)
+                            : _buildMessages(compact: compactSpacing),
+                      ),
+                    ),
+                    if (widget.controller.error != null && height >= 300)
+                      _buildError(compact: compactSpacing),
+                    _buildEntrance(
+                      animation: _composerAnimation,
+                      begin: const Offset(0, 0.04),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          compactSpacing ? 8 : 12,
+                          compactSpacing ? 6 : 8,
+                          compactSpacing ? 8 : 12,
+                          compactSpacing ? 8 : 14,
+                        ),
+                        child: ChatComposer(
+                          isSending: widget.controller.isSending,
+                          onSend: widget.controller.sendMessage,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-          BoxShadow(
-            color: _primaryRed.withValues(alpha: 0.045),
-            blurRadius: 32,
-            spreadRadius: -5,
-          ),
-        ],
-      ),
-      child: AnimatedBuilder(
-        animation: widget.controller,
-        builder: (context, _) {
-          return Column(
-            children: [
-              _buildEntrance(
-                animation: _headerAnimation,
-                begin: const Offset(0, -0.025),
-                child: _buildHeader(),
-              ),
-              Expanded(
-                child: _buildEntrance(
-                  animation: _contentAnimation,
-                  child: widget.controller.messages.isEmpty
-                      ? _buildWelcome()
-                      : _buildMessages(),
-                ),
-              ),
-              if (widget.controller.error != null) _buildError(),
-              _buildEntrance(
-                animation: _composerAnimation,
-                begin: const Offset(0, 0.04),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
-                  child: ChatComposer(
-                    isSending: widget.controller.isSending,
-                    onSend: widget.controller.sendMessage,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader({required bool compact}) {
     return GestureDetector(
       onPanStart: (_) {
         unawaited(NezWindowService.startDragging());
       },
       child: Container(
-        height: 62,
-        padding: const EdgeInsets.symmetric(horizontal: 15),
+        height: compact ? 54 : 62,
+        padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 15),
         decoration: const BoxDecoration(
           color: _surface,
           border: Border(bottom: BorderSide(color: _border)),
@@ -162,8 +176,8 @@ class _NezCompanionPanelState extends State<NezCompanionPanel>
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: compact ? 28 : 32,
+              height: compact ? 28 : 32,
               decoration: BoxDecoration(
                 color: _raisedSurface,
                 borderRadius: BorderRadius.circular(10),
@@ -175,33 +189,55 @@ class _NezCompanionPanelState extends State<NezCompanionPanel>
                 size: 21,
               ),
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'nez',
-              style: TextStyle(
-                color: _primaryText,
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
+            if (!compact) ...[
+              const SizedBox(width: 10),
+              const Text(
+                'nez',
+                style: TextStyle(
+                  color: _primaryText,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                ),
               ),
-            ),
+            ],
             const Spacer(),
-            ConnectionStatus(
-              status: widget.controller.backendStatus,
-              onRetry: widget.controller.checkConnection,
-              compact: true,
-            ),
-            const SizedBox(width: 4),
+            if (!compact) ...[
+              ConnectionStatus(
+                status: widget.controller.backendStatus,
+                onRetry: widget.controller.checkConnection,
+                compact: true,
+              ),
+              const SizedBox(width: 4),
+            ],
             IconButton(
               tooltip: 'Collapse to orb',
               onPressed: widget.onCollapse,
-              style: IconButton.styleFrom(foregroundColor: _secondaryText),
+              style: IconButton.styleFrom(
+                foregroundColor: _secondaryText,
+                minimumSize: Size(compact ? 40 : 48, compact ? 40 : 48),
+                padding: EdgeInsets.all(compact ? 6 : 8),
+                visualDensity: compact
+                    ? VisualDensity.compact
+                    : VisualDensity.standard,
+                hoverColor: _primaryRed.withValues(alpha: 0.12),
+                highlightColor: _primaryRed.withValues(alpha: 0.18),
+              ),
               icon: const Icon(Icons.keyboard_arrow_down_rounded),
             ),
             IconButton(
               tooltip: 'Quit Nez',
               onPressed: NezWindowService.quit,
-              style: IconButton.styleFrom(foregroundColor: _secondaryText),
+              style: IconButton.styleFrom(
+                foregroundColor: _secondaryText,
+                minimumSize: Size(compact ? 40 : 48, compact ? 40 : 48),
+                padding: EdgeInsets.all(compact ? 6 : 8),
+                visualDensity: compact
+                    ? VisualDensity.compact
+                    : VisualDensity.standard,
+                hoverColor: _primaryRed.withValues(alpha: 0.12),
+                highlightColor: _primaryRed.withValues(alpha: 0.18),
+              ),
               icon: const Icon(Icons.close_rounded, size: 19),
             ),
           ],
@@ -210,7 +246,24 @@ class _NezCompanionPanelState extends State<NezCompanionPanel>
     );
   }
 
-  Widget _buildWelcome() {
+  Widget _buildWelcome({required bool compact}) {
+    if (compact) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Text(
+            'What can I help with?',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _primaryText,
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -264,14 +317,21 @@ class _NezCompanionPanelState extends State<NezCompanionPanel>
     );
   }
 
-  Widget _buildMessages() {
+  Widget _buildMessages({required bool compact}) {
+    final messages = widget.controller.messages;
+    final visibleMessages = messages
+        .where((message) => message.isUser || message.content.isNotEmpty)
+        .toList();
+    final showThinking = widget.controller.isWaitingForResponse;
+
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      itemCount:
-          widget.controller.messages.length +
-          (widget.controller.isSending ? 1 : 0),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 10 : 14,
+        vertical: compact ? 10 : 16,
+      ),
+      itemCount: visibleMessages.length + (showThinking ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == widget.controller.messages.length) {
+        if (index == visibleMessages.length && showThinking) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
             child: Row(
@@ -294,14 +354,19 @@ class _NezCompanionPanelState extends State<NezCompanionPanel>
           );
         }
 
-        return MessageBubble(message: widget.controller.messages[index]);
+        return MessageBubble(message: visibleMessages[index]);
       },
     );
   }
 
-  Widget _buildError() {
+  Widget _buildError({required bool compact}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 8 : 12,
+        0,
+        compact ? 8 : 12,
+        compact ? 4 : 6,
+      ),
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(

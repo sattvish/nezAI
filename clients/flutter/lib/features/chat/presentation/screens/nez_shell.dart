@@ -18,6 +18,10 @@ class NezShell extends StatefulWidget {
 }
 
 class _NezShellState extends State<NezShell> {
+  static const Color _statusBackground = Color(0xFF302126);
+  static const Color _statusBorder = Color(0xFF493139);
+  static const Color _statusText = Color(0xFFF1E9E6);
+
   late final ChatController _controller;
 
   bool _isExpanded = false;
@@ -34,6 +38,26 @@ class _NezShellState extends State<NezShell> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  String get _orbStatus {
+    if (_controller.error != null) {
+      return 'Something went wrong';
+    }
+
+    if (_controller.backendStatus == BackendStatus.offline) {
+      return 'Offline';
+    }
+
+    if (_controller.backendStatus == BackendStatus.checking) {
+      return 'Starting...';
+    }
+
+    if (_controller.isSending) {
+      return _controller.isWaitingForResponse ? 'Thinking...' : 'Responding...';
+    }
+
+    return 'Ready';
   }
 
   Future<void> _expand() async {
@@ -82,6 +106,72 @@ class _NezShellState extends State<NezShell> {
     );
   }
 
+  Widget _buildOrbStatus() {
+    final status = _orbStatus;
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: Container(
+        key: ValueKey(status),
+        constraints: const BoxConstraints(maxWidth: 136),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _statusBackground,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _statusBorder),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          status,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: _statusText,
+            fontSize: 10,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.1,
+            decoration: TextDecoration.none,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrbView() {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 30,
+              child: NezOrb(onExpand: _expand),
+            ),
+            Positioned(
+              bottom: 7,
+              left: 0,
+              right: 0,
+              child: Center(child: _buildOrbStatus()),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -90,7 +180,7 @@ class _NezShellState extends State<NezShell> {
         type: MaterialType.transparency,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 280),
-          reverseDuration: const Duration(milliseconds: 220),
+          reverseDuration: const Duration(milliseconds: 280),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
           transitionBuilder: _buildTransition,
@@ -100,7 +190,7 @@ class _NezShellState extends State<NezShell> {
                   controller: _controller,
                   onCollapse: _collapse,
                 )
-              : NezOrb(key: const ValueKey('nez-orb'), onExpand: _expand),
+              : _buildOrbView(),
         ),
       ),
     );

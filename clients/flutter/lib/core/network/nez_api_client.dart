@@ -60,6 +60,29 @@ class NezApiClient {
     }
   }
 
+  Future<http.StreamedResponse> sendStream(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final request = http.Request('POST', _buildUri(path))
+      ..headers.addAll({
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+      })
+      ..body = jsonEncode(body);
+
+    try {
+      return await _client.send(request).timeout(timeout);
+    } on SocketException {
+      throw const ApiException('Cannot connect to the Nez backend.');
+    } on TimeoutException {
+      throw const ApiException('The backend request timed out.');
+    } on http.ClientException {
+      throw const ApiException('A network error occurred.');
+    }
+  }
+
   Uri _buildUri(String path) {
     return Uri.parse('$baseUrl$path');
   }

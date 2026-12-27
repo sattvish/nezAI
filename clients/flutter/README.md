@@ -12,4 +12,4 @@ flutter test
 flutter build windows
 ```
 
-The current orb/panel layout has known horizontal and vertical overflows. The orb is not an active-listening interface; voice interaction is not implemented. See the [development progress log](../../docs/Development-Progress-Log.md) for verified status and limitations.
+The current orb/panel layout has known horizontal and vertical overflows. The orb is not an active-listening interface; push-to-talk, wake-word listening, ASR and TTS are not implemented. See the [development progress log](../../docs/Development-Progress-Log.md) for verified status and the finalized voice roadmap.

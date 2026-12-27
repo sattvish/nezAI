@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/window/nez_window_service.dart';
@@ -17,6 +16,8 @@ class NezOrb extends StatefulWidget {
 
 class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
   static const double _orbSize = 82;
+  static const Color _orbAccent = Color(0xFFC94F46);
+  static const Color _orbHighlight = Color(0xFFE0786D);
 
   final math.Random _random = math.Random();
 
@@ -29,9 +30,14 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
 
   Offset _gazeFrom = Offset.zero;
   Offset _gazeTarget = Offset.zero;
+  double _eyeDriftFrom = 0;
+  double _eyeDriftTarget = 0;
+  double _attentionFrom = 0;
+  double _attentionTarget = 0;
 
   bool _isHovered = false;
   bool _isPressed = false;
+  bool _animationsEnabled = true;
 
   @override
   void initState() {
@@ -69,19 +75,72 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final animationsEnabled = !MediaQuery.disableAnimationsOf(context);
+    if (animationsEnabled == _animationsEnabled) return;
+
+    _animationsEnabled = animationsEnabled;
+
+    if (animationsEnabled) {
+      _breathingController.repeat(reverse: true);
+      _scheduleNextBlink();
+      _scheduleNextGaze();
+    } else {
+      _blinkTimer?.cancel();
+      _gazeTimer?.cancel();
+      _breathingController
+        ..stop()
+        ..value = 0;
+      _gazeController
+        ..stop()
+        ..value = 1;
+      _blinkController
+        ..stop()
+        ..value = 0;
+      _gazeFrom = Offset.zero;
+      _gazeTarget = Offset.zero;
+      _eyeDriftFrom = 0;
+      _eyeDriftTarget = 0;
+      _attentionFrom = 0;
+      _attentionTarget = 0;
+    }
+  }
+
   Offset get _currentGaze {
     final progress = Curves.easeInOutCubic.transform(_gazeController.value);
 
     return Offset.lerp(_gazeFrom, _gazeTarget, progress)!;
   }
 
-  void _animateGaze(Offset target) {
-    _gazeFrom = _currentGaze;
+  double get _currentEyeDrift {
+    final progress = Curves.easeInOutCubic.transform(_gazeController.value);
+    return _eyeDriftFrom + (_eyeDriftTarget - _eyeDriftFrom) * progress;
+  }
 
+  double get _currentAttention {
+    final progress = Curves.easeInOutCubic.transform(_gazeController.value);
+    return _attentionFrom + (_attentionTarget - _attentionFrom) * progress;
+  }
+
+  void _animateLook(
+    Offset target, {
+    double eyeDrift = 0,
+    double attention = 0,
+  }) {
+    if (!_animationsEnabled) return;
+
+    _gazeFrom = _currentGaze;
     _gazeTarget = Offset(
       target.dx.clamp(-1.0, 1.0),
       target.dy.clamp(-1.0, 1.0),
     );
+    _eyeDriftFrom = _currentEyeDrift;
+    _eyeDriftTarget = eyeDrift;
+    _attentionFrom = _currentAttention;
+    _attentionTarget = attention;
 
     _gazeController.forward(from: 0);
   }
@@ -92,25 +151,25 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
     final delay = 2800 + _random.nextInt(3200);
 
     _blinkTimer = Timer(Duration(milliseconds: delay), () async {
-      if (!mounted) return;
+      if (!mounted || !_animationsEnabled) return;
 
       await _blinkController.forward(from: 0);
-      if (!mounted) return;
+      if (!mounted || !_animationsEnabled) return;
 
       await _blinkController.reverse();
-      if (!mounted) return;
+      if (!mounted || !_animationsEnabled) return;
 
       if (_random.nextDouble() < 0.13) {
         await Future.delayed(const Duration(milliseconds: 170));
-        if (!mounted) return;
+        if (!mounted || !_animationsEnabled) return;
 
         await _blinkController.forward(from: 0);
-        if (!mounted) return;
+        if (!mounted || !_animationsEnabled) return;
 
         await _blinkController.reverse();
       }
 
-      if (mounted) {
+      if (mounted && _animationsEnabled) {
         _scheduleNextBlink();
       }
     });
@@ -122,34 +181,23 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
     final delay = 2400 + _random.nextInt(3000);
 
     _gazeTimer = Timer(Duration(milliseconds: delay), () {
-      if (!mounted) return;
+      if (!mounted || !_animationsEnabled) return;
 
       if (!_isHovered) {
-        _animateGaze(
+        _animateLook(
           Offset(
             (_random.nextDouble() * 2 - 1) * 0.85,
             (_random.nextDouble() * 2 - 1) * 0.7,
           ),
+          eyeDrift: (_random.nextDouble() * 2 - 1) * 0.12,
+          attention: _random.nextDouble() < 0.16 ? 0.3 : 0,
         );
       }
 
-      _scheduleNextGaze();
+      if (_animationsEnabled) {
+        _scheduleNextGaze();
+      }
     });
-  }
-
-  void _handlePointerHover(PointerHoverEvent event) {
-    if (!_isHovered) return;
-
-    final local = event.localPosition;
-
-    final target = Offset(
-      ((local.dx / _orbSize) * 2 - 1) * 0.8,
-      ((local.dy / _orbSize) * 2 - 1) * 0.65,
-    );
-
-    if ((target - _gazeTarget).distance > 0.22) {
-      _animateGaze(target);
-    }
   }
 
   void _setHovered(bool value) {
@@ -160,7 +208,7 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
     });
 
     if (!value) {
-      _animateGaze(Offset.zero);
+      _animateLook(Offset.zero);
     }
   }
 
@@ -193,7 +241,6 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
                 _setHovered(false);
                 _setPressed(false);
               },
-              onHover: _handlePointerHover,
               child: Listener(
                 onPointerDown: (_) => _setPressed(true),
                 onPointerUp: (_) => _setPressed(false),
@@ -206,7 +253,9 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
                   },
                   child: AnimatedScale(
                     scale: interactionScale,
-                    duration: const Duration(milliseconds: 190),
+                    duration: _animationsEnabled
+                        ? const Duration(milliseconds: 190)
+                        : Duration.zero,
                     curve: Curves.easeOutCubic,
                     child: AnimatedBuilder(
                       animation: Listenable.merge([
@@ -220,6 +269,8 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
                           painter: _NezCharacterPainter(
                             breathing: _breathingController.value,
                             gaze: _currentGaze,
+                            eyeDrift: _currentEyeDrift,
+                            attention: _currentAttention,
                             blink: _blinkController.value,
                           ),
                         );
@@ -244,7 +295,10 @@ class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
                       unawaited(NezWindowService.quit());
                     },
                     customBorder: const CircleBorder(),
-                    child: Container(
+                    hoverColor: _orbAccent.withValues(alpha: 0.18),
+                    splashColor: _orbHighlight.withValues(alpha: 0.2),
+                    highlightColor: _orbAccent.withValues(alpha: 0.24),
+                    child: Ink(
                       width: 29,
                       height: 29,
                       decoration: BoxDecoration(
@@ -282,11 +336,15 @@ class _NezCharacterPainter extends CustomPainter {
   const _NezCharacterPainter({
     required this.breathing,
     required this.gaze,
+    required this.eyeDrift,
+    required this.attention,
     required this.blink,
   });
 
   final double breathing;
   final Offset gaze;
+  final double eyeDrift;
+  final double attention;
   final double blink;
 
   static const Color _surface = Color(0xFF292124);
@@ -403,21 +461,26 @@ class _NezCharacterPainter extends CustomPainter {
     final eyeOffsetX = radius * 0.29;
     final eyeCenterY = center.dy - radius * 0.015;
 
-    final gazeX = gaze.dx * 2.5;
-    final gazeY = gaze.dy * 1.9;
-
     final eyeHeight = math
         .max(
           1.8,
-          radius * 0.42 * (1 - Curves.easeInOut.transform(blink) * 0.96),
+          radius *
+              0.42 *
+              (1 - attention * 0.28) *
+              (1 - Curves.easeInOut.transform(blink) * 0.96),
         )
         .toDouble();
 
     final eyeWidth = radius * 0.205;
 
+    // Keep gaze movement subtle by shifting the eyes themselves.
+    final gazeOffset = Offset(gaze.dx * 1.2, gaze.dy * 1.1);
+
     _drawEye(
       canvas,
-      Offset(center.dx - eyeOffsetX + gazeX, eyeCenterY + gazeY),
+      Offset(center.dx - eyeOffsetX - eyeDrift * 0.55, eyeCenterY) +
+          gazeOffset +
+          Offset(-eyeDrift * 1.25, 0),
       eyeWidth,
       eyeHeight,
       -0.10,
@@ -425,7 +488,9 @@ class _NezCharacterPainter extends CustomPainter {
 
     _drawEye(
       canvas,
-      Offset(center.dx + eyeOffsetX + gazeX, eyeCenterY + gazeY),
+      Offset(center.dx + eyeOffsetX + eyeDrift * 0.55, eyeCenterY) +
+          gazeOffset +
+          Offset(eyeDrift * 1.25, 0),
       eyeWidth,
       eyeHeight,
       0.10,
@@ -455,6 +520,7 @@ class _NezCharacterPainter extends CustomPainter {
       Radius.circular(width / 2),
     );
 
+    // Soft shadow beneath the eye.
     canvas.drawRRect(
       eyeRRect.shift(const Offset(0, 1.1)),
       Paint()
@@ -462,27 +528,13 @@ class _NezCharacterPainter extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
     );
 
+    // Clean white eye. No iris, pupils, dots, or internal markings.
     canvas.drawRRect(
       eyeRRect,
       Paint()
         ..color = _eyeWhite
         ..style = PaintingStyle.fill,
     );
-
-    if (height > 4) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            -width * 0.23,
-            -height * 0.32,
-            width * 0.23,
-            height * 0.12,
-          ),
-          const Radius.circular(2),
-        ),
-        Paint()..color = Colors.white.withValues(alpha: 0.38),
-      );
-    }
 
     canvas.restore();
   }
@@ -491,6 +543,8 @@ class _NezCharacterPainter extends CustomPainter {
   bool shouldRepaint(covariant _NezCharacterPainter oldDelegate) {
     return oldDelegate.breathing != breathing ||
         oldDelegate.gaze != gaze ||
+        oldDelegate.eyeDrift != eyeDrift ||
+        oldDelegate.attention != attention ||
         oldDelegate.blink != blink;
   }
 }

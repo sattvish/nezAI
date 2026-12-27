@@ -26,6 +26,16 @@ class _ChatComposerState extends State<ChatComposer> {
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  void _handleFocusChange() {
+    setState(() {});
+  }
+
   void _submit() {
     if (widget.isSending) return;
 
@@ -39,6 +49,7 @@ class _ChatComposerState extends State<ChatComposer> {
 
   @override
   void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
     _textController.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -68,7 +79,10 @@ class _ChatComposerState extends State<ChatComposer> {
               decoration: BoxDecoration(
                 color: _inputSurface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: _border.withValues(alpha: 0.8)),
+                border: Border.all(
+                  color: _focusNode.hasFocus ? _primaryRed : _border,
+                  width: _focusNode.hasFocus ? 1.2 : 1,
+                ),
               ),
               child: TextField(
                 controller: _textController,
@@ -109,6 +123,9 @@ class _ChatComposerState extends State<ChatComposer> {
               foregroundColor: Colors.white,
               disabledBackgroundColor: _inputSurface,
               disabledForegroundColor: _secondaryText,
+              hoverColor: _highlightRed.withValues(alpha: 0.2),
+              highlightColor: _highlightRed.withValues(alpha: 0.28),
+              splashFactory: InkRipple.splashFactory,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
