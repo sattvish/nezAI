@@ -4,9 +4,11 @@
 
 <b>Project name:</b> Nez<br /><b>Recommended page / product name:</b> Nez<br /><b>Product type:</b> Cross-platform, local-first Personal AI Operating Environment<br /><b>Platform rollout priority:</b> Windows first, Android second; macOS and iOS are later platform targets<br /><b>Architecture:</b> Modular monolith with one central orchestrator and reusable specialist agent workflows<br /><b>Primary interaction:</b> Windows-first floating desktop companion with an abstract, voice-reactive AI orb, compact interaction panel and full application; text and voice interaction, optional screen/image understanding and controlled computer interaction<br /><b>Privacy model:</b> Local by default. Every individual cloud AI request requires explicit user approval.
 
+The Android application does not exist yet. The existing Flutter project is currently a Windows desktop application. Physical Windows-to-Android integration starts only after Android support is enabled without breaking Windows and a usable Android Nez client exists.
+
 Nez is intended to be a capable personal AI workspace inspired by the useful interaction patterns of modern AI assistants and computer-use systems, including ChatGPT Skydive, Maya AI and the JARVIS concept. These are inspirations, not a commitment to reproduce every advertised capability.
 
-The goal is to build a practical, extensible assistant that can understand requests, reason over relevant context, use approved tools, work across selected files and applications, and verify the outcome. It should not be a thin chat wrapper or an uncontrolled autonomous computer operator.
+The goal is to build a practical, extensible personal AI operator that can understand requests, reason over relevant context, use approved tools, work across selected files and applications, and verify the outcome. It should perform approved everyday and complex tasks through a shared natural-language, voice and chat pipeline while remaining a controlled, permission-bound operator rather than an uncontrolled autonomous computer process.
 
 ### Product vision
 
@@ -75,12 +77,20 @@ The following decisions were explicitly confirmed by the user.
 | Offline behaviour | Mobile must retain useful local functionality when computers are switched off; on-device AI is supported where device capability permits |
 | Mobile experience | Full assistant experience adapted to mobile, not only a remote-control companion |
 | Platform priority | Windows first, Android second; macOS and iOS later |
+| Universal device access | One assistant can retrieve data from or perform permitted operations on another connected device, subject to that device's supported capabilities and permissions |
+| Voice activation | Push-to-talk and hands-free wake-word activation are both required; "Hey Nez" and "Nez" activate the same voice session |
+| Microphone lifecycle | Active conversation, local wake-word standby and fully off/privacy sleep are distinct states |
+| Device connectivity | Hybrid: prefer direct encrypted Wi-Fi/LAN communication; use an authenticated outbound relay for devices on different networks; Bluetooth is optional for discovery or pairing, not primary file transfer |
+| Public network exposure | Do not require router port forwarding or expose personal devices directly to the public internet |
+| Language behaviour | Automatically detect Hindi (Devanagari or Roman), English, and Hinglish/mixed-language instructions; respond compatibly in language and script |
 | Modes | Include switchable working modes such as Design, Coding, Research and Creator |
 | Hosting model | Hybrid: local device runtimes and execution nodes, plus an optional private coordination server |
 
 The AI model must not directly control the computer. The model proposes or helps plan an action; the orchestrator coordinates it; the security gateway validates permissions; a narrowly scoped tool executes it; and the system checks the result.
 
 Agents and modes cannot grant themselves permissions. The global security layer remains authoritative.
+
+Language does not change security policy: Hindi and Hinglish requests require the same permissions, approvals, consent and verification as equivalent English requests.
 
 ## 4. Current Windows development device (reference only)
 
@@ -261,23 +271,47 @@ These should initially be reusable LangGraph workflows or Python modules, not in
 
 ## 7. Proposed system architecture
 
-Nez should use a <b>platform-independent modular core with distributed device runtimes</b>. The Windows application is the first client, followed by Android. Each device can run a lightweight local runtime and maintain local state; Windows and macOS execution nodes provide deeper desktop capabilities when those platforms are implemented. An optional private coordination server handles identity, synchronisation, remote task coordination and notifications. The central orchestrator remains logically consistent, but execution is distributed and must not depend on one always-on computer or server. Keep the backend modular rather than splitting everything into microservices.
+Nez uses a <b>platform-independent modular core with distributed device runtimes</b>. A single assistant can orchestrate permitted work across connected Windows, Android, macOS and iOS devices. Windows is the first implementation target, followed by Android; macOS and iOS are later milestones. Each device agent exposes only capabilities supported by that platform and explicitly permitted by its user. Keep the backend modular rather than splitting everything into microservices.
+
+Connectivity is hybrid. Prefer direct encrypted Wi-Fi/LAN communication when paired devices share a local network. When they do not, use an authenticated outbound connection to a remote relay/coordination service; do not require router port forwarding or expose personal devices directly to the public internet. Bluetooth may assist discovery or pairing but is not the primary file-transfer path. Local functionality must remain useful when internet or relay connectivity is unavailable.
 
 ### Main layers
 
-1. <b>Cross-platform Client Layer</b> — Windows first, Android second, then macOS and iOS; shared product experience with platform-specific native integrations.
-2. <b>Device Runtime Layer</b> — local database, local task state, cached context, local model adapter, device identity and offline queues.
-3. <b>Central Intelligence Layer</b> — intent understanding, context assembly, mode selection, planning, model routing, workflow orchestration and result verification.
-4. <b>Mode, Agent, Skill and Workflow Layer</b> — configurable working profiles, specialist reasoning, reusable procedures and durable multi-step task definitions.
-5. <b>Memory and Knowledge Layer</b> — profile, conversation, project, knowledge, procedural and task memory with explicit scopes and retention controls.
-6. <b>Model Gateway</b> — provider-independent interface to local models on each device and optional external cloud providers.
-7. <b>Execution Node Layer</b> — local files, browser, application automation and operating-system capabilities exposed through scoped tool contracts.
-8. <b>Coordination and Synchronisation Layer</b> — optional private server for identity, encrypted synchronisation, shared task state, remote routing and notifications.
-9. <b>Security and Policy Layer</b> — device trust, least-privilege permissions, per-request cloud consent, action approvals, credential protection and audit history.
+1. <b>Cross-platform Client Layer</b> — shared Flutter clients, initially Windows then Android, with later macOS/iOS clients and platform-specific adapters.
+2. <b>Device Identity and Registration</b> — per-device cryptographic identity, registration, trust, revocation and device descriptors.
+3. <b>Discovery and Pairing</b> — permission-aware discovery and authenticated pairing, preferring local network discovery when available.
+4. <b>Device Runtime and Local Agent Layer</b> — local state, offline queues and narrowly scoped, platform-supported capabilities.
+5. <b>Capability Registry</b> — reports each paired device's available, permitted and currently reachable operations; never assumes that a capability exists on every platform.
+6. <b>Universal Task Orchestrator</b> — interprets a language-independent structured task, selects eligible devices, coordinates multi-step work, and manages status, cancellation, retry and verification.
+7. <b>Memory and Knowledge Layer</b> — profile, conversation, project, knowledge, procedural and task memory with explicit scopes and retention controls.
+8. <b>Model Gateway</b> — provider-independent interface to local models on each device and optional external cloud providers.
+9. <b>Execution and Transfer Layer</b> — scoped file, gallery, document and supported application/system operations; encrypted file transfer with integrity verification.
+10. <b>Connectivity Layer</b> — encrypted direct Wi-Fi/LAN sessions when possible and authenticated outbound relay/coordination when devices are on different networks.
+11. <b>Security and Policy Gateway</b> — independent device trust, least-privilege permissions, per-request cloud consent, action approvals, credential protection and audit history.
+12. <b>Versioned Task and Result Contracts</b> — typed, versioned requests, progress events, results, errors and cancellation shared across clients, agents and the orchestrator.
 
-### Request flow
+### Implemented device foundation and boundaries
 
-User input on an available client → local device runtime → central intelligence orchestrator (local or reachable coordinated instance) → context and memory retrieval → model routing → workflow/agent execution when useful → independent policy and permission checks → local or remote execution node → result verification → local task/memory update → synchronisation when available → response on the active client.
+The Python core currently implements persistent per-installation device identity, local registry storage, typed device/capability and permission/task contracts, Ed25519-backed identity signing and a secure pairing foundation. Device identity is the stable UUID, hostname/platform and creation metadata for an installation. Pairing trust is separate: it proves a relationship between signing identities and records paired devices, fingerprints and revocation state. Capabilities and permissions are distinct typed contracts that describe what a device can do and what a user has allowed; they are not yet runtime enforcement.
+
+Pairing currently provides signed offers, challenges, verification-code exchange, approval responses and receipts, bilateral trusted-device records and in-memory time-limited sessions. Production key storage is implemented through Windows Credential Manager only. Android Keystore support, API/UI/LAN integration, automatic operational-registry synchronization, network encryption, receipt retry/distributed recovery hardening and cross-process file locking remain unfinished.
+
+### Universal device task flow
+
+User request → automatic language/script understanding → language-independent structured task → capability and device availability resolution → user permission/approval checks → task routing over the available secure connection → device-local agent execution → progress and result events → integrity and outcome verification → response on the initiating client. The model may interpret and propose a task; it must never directly execute operating-system actions.
+
+The capability scope is not limited to opening a camera or controlling an application. Subject to platform support and permission, tasks may search and retrieve files, documents, gallery images and videos; preview media; select and transfer multiple images or other files; perform supported application operations; inspect system information or change explicitly supported settings; and coordinate multi-step workflows across devices. Each platform agent must account for OS sandboxing, runtime permissions, background-execution limits and platform-specific automation restrictions.
+
+### First cross-device implementation milestone: Windows to Android
+
+1. Pair the devices and exchange authenticated device identity and capability information.
+2. Search Android images that the user has made accessible.
+3. Return image thumbnails and metadata to the Windows client.
+4. Display a selectable gallery, including multi-selection and previews.
+5. Transfer selected images to a user-chosen Windows folder.
+6. Verify transfer integrity and completion, and report errors or partial results explicitly.
+
+This is the first implementation milestone, not an implemented feature. Remote relay, macOS and iOS support follow later.
 
 ## 8. Recommended technology stack
 
@@ -303,7 +337,7 @@ This is the recommended stack, not a claim that packages have already been insta
 - Kotlin — Android-specific integrations.
 - C# / .NET and Windows APIs — Windows-specific integrations where they provide better access to native desktop capabilities.
 
-Implementation priority is Windows first, then Android. macOS and iOS are later targets. Flutter is the leading recommendation, not yet a final locked technology choice: validate desktop windowing, accessibility, native automation, voice, performance, packaging and mobile background behaviour in a focused proof of concept before committing. Keep shared UI separate from native execution adapters.
+Implementation priority is Windows first, then Android. macOS and iOS are later targets. Flutter is the preferred shared client; keep shared UI separate from native execution adapters. Use Kotlin for Android-specific adapters and Swift for macOS/iOS adapters. Validate native platform constraints, permissions, background behaviour, performance and packaging on each target before claiming support.
 
 ### 8.3 Orchestration and workflows
 
@@ -467,13 +501,17 @@ Do not allow unrestricted PowerShell/CMD execution, arbitrary filesystem access,
 
 ### 8.14 Backend communication and cross-device protocols
 
-Recommended direction:
+The following are proposed candidates, not validated technology selections or installed dependencies:
 
 - FastAPI for the Python core/service API where a process boundary is needed.
-- REST for request/response operations and WebSockets for streaming, task updates and real-time events.
-- Versioned, typed contracts between Flutter clients, device runtimes, execution nodes and coordination services.
-- Secure outbound connections from registered execution nodes; do not expose personal desktop machines directly to the public internet by default.
-- A private VPN or secure relay may be evaluated for remote device connectivity.
+- mDNS/Bonjour for local device discovery, followed by authenticated pairing.
+- Encrypted direct Wi-Fi/LAN communication for paired devices on the same network.
+- An authenticated outbound remote relay/coordination service for different-network communication; no router port forwarding or direct public exposure of personal devices.
+- REST for request/response operations and WebSockets or an equivalent event channel for task progress, status, cancellation and results.
+- Versioned, typed contracts between Flutter clients, device agents, execution nodes and coordination services.
+- Per-device cryptographic identity and authenticated key establishment.
+- Encrypted, chunked file transfer with integrity verification and resumable/retry-aware transfer state.
+- Bluetooth only as optional discovery or pairing assistance, not as the primary file-transfer mechanism.
 - Keep the core modular; introduce separate deployable services only where availability, security or scaling requirements justify them.
 
 Not required at the outset: Redis, Kafka, Kubernetes, premature microservices, multiple competing orchestrators or a separate vector database server.
@@ -649,90 +687,30 @@ These are product-level requirements, not optional implementation details.
 9. Prefer official APIs and accessibility interfaces over fragile coordinate automation.
 10. Use least privilege and scoped tool access.
 11. Store API keys and tokens in Windows Credential Manager / DPAPI-backed storage, not plain text configuration.
-12. Do not continuously record, transcribe or store microphone conversations or screen content. The only default always-on audio function is local wake-word detection while Nez is running; it must not retain raw audio. Screen capture remains on demand or explicitly enabled for a task.
+12. Do not continuously record, transcribe or store microphone conversations or screen content. Wake-word listening is opt-in and uses only a local lightweight detector while Nez is running; it must not retain raw audio or stream it to the cloud. Screen capture remains on demand or explicitly enabled for a task.
 13. Maintain an audit trail without exposing secrets.
 14. Provide cancellation and a central emergency stop.
 15. Verify tool outcomes before telling the user an action succeeded.
 
 ## 13. Proposed development sequence
 
-The user's chosen approach is to build an integrated product, with modules tested as they are added. Platform rollout is deliberately staged: Windows first, Android second, then macOS and iOS. The following sequence is a proposed engineering order, not a claim that these phases are complete.
+Platform rollout is deliberately staged: Windows first, Android second, then macOS and iOS. The current finalized implementation sequence is:
 
-### Phase 1 — Windows foundation
+1. Repository/source audit and performance baseline.
+2. Evaluate local ASR and wake-word technologies.
+3. Windows push-to-talk and editable transcript.
+4. Local wake-word support for both "Hey Nez" and "Nez".
+5. Active-conversation inactivity timeout.
+6. Wake-word standby and separate privacy sleep with the microphone fully off.
+7. Automated tests and real Windows microphone validation.
+8. Optional TTS, multi-turn voice conversation, interruption and spoken task updates.
+9. Shared cross-platform contracts and task orchestration.
+10. Windows Computer Use Engine and complete execution vertical slice.
+11. Windows-Android LAN task routing and file workflow.
+12. Expand integrations and platform agents incrementally.
+13. Continuous performance, security and reliability validation.
 
-- Create the monorepo and platform-independent core contracts.
-- Validate Flutter with a Windows desktop proof of concept before locking the client framework.
-- Build the Windows client shell, navigation, chat, settings and approval surfaces.
-- Implement the local device runtime, local database and structured logging.
-- Establish automated tests and Windows packaging.
-
-### Phase 2 — AI runtime and central brain
-
-- Install and test Ollama.
-- Benchmark the initial local model candidates.
-- Implement model provider interface.
-- Build the central orchestrator and task lifecycle.
-- Add structured outputs and error handling.
-
-### Phase 3 — Modes and specialist workflows
-
-- Implement Mode Manager and profile validation.
-- Add manual mode switching.
-- Add mode suggestions without silent switching.
-- Implement agent registry and initial specialist workflows.
-- Add task state and cancellation.
-
-### Phase 4 — Memory
-
-- Create SQLite schema and migrations.
-- Store conversation and task history.
-- Add global, project and mode memory scopes.
-- Add FTS5 retrieval.
-- Evaluate and add local vector retrieval only after testing.
-
-### Phase 5 — Security and permissions
-
-- Implement global policy engine.
-- Add per-request cloud approval.
-- Add per-action approval dialogs.
-- Secure credential storage.
-- Add audit events and emergency stop.
-- Test denial, cancellation and failure paths.
-
-### Phase 6 — Voice and vision
-
-- Add local wake-word detection for “Hey Nez” and “Nez”, plus click-to-activate and push-to-talk fallback; begin full speech recognition only after activation.
-- Add local text-to-speech.
-- Add explicit image and screenshot analysis.
-- Test model switching and memory pressure on target hardware.
-
-### Phase 7 — Tools and integrations
-
-- Add restricted file tools.
-- Add document readers and generators.
-- Add isolated Playwright browser workflows.
-- Add Windows UI Automation for supported desktop tasks.
-- Add external integrations one at a time, with OAuth and permissions.
-
-### Phase 8 — Windows release hardening
-
-- Package and sign the Windows application using a suitable Windows installer/distribution approach; validate packaging choices rather than assuming PyInstaller remains appropriate for a Flutter client.
-- Test on the target Windows machine and additional representative Windows configurations.
-- Verify security boundaries, offline behaviour, error handling and end-to-end workflows.
-
-### Phase 9 — Android client
-
-- Reuse the shared Flutter client and platform-independent core contracts.
-- Implement Android secure storage, permissions, notifications, voice/camera capture and supported background work.
-- Add local mobile database, offline queues and on-device model adapter where hardware supports it.
-- Test the full assistant experience independently of desktop availability.
-- Verify cross-device synchronisation and remote task routing to Windows when the PC is online.
-
-### Phase 10 — macOS and iOS expansion
-
-- Add native platform adapters and packaging for macOS and iOS.
-- Implement and test their distinct file access, automation, background execution and permission models.
-- Reuse shared intelligence, memory contracts, workflows and synchronisation rather than duplicating the assistant.
+Cross-platform architecture must be designed early, but native platform agents must not be built simultaneously. This is a planned engineering sequence, not a claim that any listed milestone is complete.
 
 ## 14. V1 acceptance criteria
 
@@ -761,7 +739,6 @@ V1 should not be called complete merely because the chat window works. At minimu
 These points are not yet fully settled. Keep them visible rather than silently treating assumptions as decisions.
 
 - Windows and Android proof-of-concept results for the proposed shared client framework.
-- Final boundaries between local device runtime, private coordination server and execution nodes.
 - Final local reasoning and vision models after benchmarks.
 - Final embedding model and vector extension after compatibility checks.
 - Final voice model/runtime and supported voices.
@@ -773,6 +750,46 @@ These points are not yet fully settled. Keep them visible rather than silently t
 - Detailed UI wireframes and interaction specifications.
 - Final database schema and agent input/output contracts.
 
+## 15A. Finalized voice, language and capability requirements
+
+The following capabilities are planned targets. They are not implemented merely because they appear in this guide.
+
+### Voice assistant capabilities
+
+- <b>Conversation controls:</b> start/stop voice interaction, multi-turn conversation, interrupt speech, pause/resume, repeat, clarify misunderstood instructions, stop tasks, spoken progress and preserved relevant context.
+- <b>Device and application control:</b> launch supported applications, search the device, open selected files, navigate supported applications, control supported settings and execute approved workflows.
+- <b>Productivity:</b> timers, reminders, notes, calendar events, tasks, email/message drafts and selected notification reading.
+- <b>Information and research:</b> answer questions, search the web, summarize selected documents and screen content, and present sourced research.
+- <b>File and content workflows:</b> find documents/images/media, summarize and organize files, rename/move/copy with safeguards, and save outputs to selected locations.
+- <b>Communication:</b> draft email/messages and summarize communications; sending requires confirmation and permission.
+- <b>Accessibility and personalization:</b> live captions, spoken responses, adjustable voice/speech rate, language selection and automatic detection, quiet hours, headphone-friendly interaction and hands-free navigation where supported.
+- <b>Cross-device interaction:</b> route requests to paired devices, use the device with the required capability and permission, show listening/execution devices and report results accurately.
+
+Platform support must be capability-specific. No capability is guaranteed on every platform.
+
+### Speech recognition and language behavior
+
+Evaluate English, Hindi in Devanagari, Roman Hindi and Hinglish/code-switching. ASR must return transcribed text, language metadata and confidence or uncertainty information. Audio capture, wake-word detection, ASR and TTS are replaceable interfaces.
+
+Confirmed speech input enters the same central pipeline as typed chat. Lightweight deterministic routing may handle obvious, low-risk tasks. Complex, ambiguous or multi-step requests use the central model and orchestrator. Trivial actions must not invoke a large LLM. Consequential uncertain transcriptions require clarification. Structured model output is validated before execution, and neither models nor voice instructions can bypass permissions.
+
+### Performance requirements
+
+Measure and report p50/p95 for microphone activation latency, wake-word detection latency, active-session startup, ASR completion, time to first response token, TTS startup, total response latency, standby CPU/memory and battery/power impact where applicable. Measure Flutter UI responsiveness. Test cold and warm operation separately and local/offline operation separately from optional cloud services.
+
+Audio capture, ASR, inference, TTS and automation must not run on the Flutter UI thread. Use asynchronous operations, bounded concurrency, cancellation and reliable resource cleanup.
+
+### Platform limitations
+
+- <b>Windows:</b> first deep voice and computer-use platform. Wake-word support is software wake-word listening while the application runs; sleeping-computer wake is not promised without verified hardware/OS support.
+- <b>Android:</b> respect microphone permissions and foreground-service rules. Background listening is opt-in and visibly indicated where supported; unrestricted background access is not assumed.
+- <b>iOS:</b> do not promise unrestricted third-party wake-word listening equivalent to Siri. Prefer App Intents, Shortcuts, explicit activation and permitted integrations.
+- <b>macOS:</b> evaluate microphone permission and background execution separately; do not assume Windows behavior transfers.
+
+### Voice security and privacy
+
+Wake-word listening is local and opt-in. Raw audio must not be streamed to cloud services before activation. The microphone state is always visible, raw audio is not retained unnecessarily, and the user has immediate stop/mute controls. Resources must release on stop, cancellation, error and shutdown. Voice instructions do not alter permission checks. Cloud model use requires consent for every request, and device access requires pairing, permissions and capability validation.
+
 ## 16. Ideas for later versions, not V1 commitments
 
 - Custom user-created modes.
@@ -781,7 +798,6 @@ These points are not yet fully settled. Keep them visible rather than silently t
 - More advanced multi-step computer-use workflows.
 - More sophisticated local model routing and hardware-aware scheduling.
 - macOS and iOS clients after the Windows and Android milestones.
-- More advanced remote execution and multi-device workflows beyond the initial Windows-to-Android scope.
 - Advanced proactive workflows, only with explicit schedules, scopes and user controls.
 
 ## 17. Guiding principles
@@ -894,44 +910,53 @@ The Integrations Manager is the place where users discover, connect, configure, 
 - Credentials are stored and handled securely.
 - An unavailable or expired integration produces a clear error and does not cause Nez to claim that an action succeeded.
 
-## 21. Natural-language, multilingual interaction and computer-use requirement
+## 21. Automatic multilingual interaction and computer-use requirement
 
 <b>Status:</b> Confirmed product requirement; implementation is planned, not yet built or verified.
 
-Nez must let users communicate naturally through text and voice without requiring predefined command syntax, technical phrasing or a single language. The initial language target is Hindi, English and Hinglish, including code-switching within one sentence or conversation. The interaction model must be extensible to additional languages.
+For text interaction, Nez must automatically detect whether a request is in Hindi written in Devanagari, Hindi written in Roman script, English, or Hinglish/mixed language, and respond in a compatible language and script. Voice-language support is a separate future milestone; do not claim multilingual voice support until speech recognition and speech output are implemented and tested. The interaction model must be extensible to additional languages.
+
+Examples of equivalent cross-device requests include:
+
+- "Show me images from my Android phone."
+- "Mere Android phone ki photos dikhao."
+- "Android phone se photos show karo."
+- "कल के screenshots Windows पर save कर दो।"
 
 ### User-facing requirements
 
 - Accept conversational requests that describe an outcome rather than a sequence of technical commands.
-- Understand Hindi, English, Hinglish and mixed-language instructions, including language switching mid-sentence.
-- Support both typed and spoken instructions.
+- Automatically detect Hindi (Devanagari and Roman script), English and Hinglish/code-switching in typed instructions.
+- Respond in a compatible language and script; a manual response-language override may be added in future settings.
 - Handle natural follow-ups that rely on the active task context, such as "नहीं, दूसरी वाली खोलो", "go back", or "make that full screen".
 - Allow users to interrupt, correct, redirect, pause or cancel an active task using ordinary language.
 - Ask a concise clarification when the target or desired outcome is genuinely ambiguous; do not silently guess consequential choices.
-- Communicate task progress, blockers, required approvals and verified outcomes in a language the user can understand. Preserve the user's language preference where practical.
+- Preserve file names, device names, dates and technical terms during interpretation and response.
+- Communicate task progress, blockers, required approvals and verified outcomes in a language the user can understand.
 
 ### Intent-to-execution requirements
 
-Nez must separate language understanding from computer execution. The language layer interprets the request and produces a structured intent; the orchestrator plans a task; the policy layer independently authorizes each action; narrowly scoped execution tools perform the work; and observation/verification checks the result.
+Nez must separate language understanding from computer execution. Language and script detection feed natural-language understanding that produces a validated, language-independent structured task representation. The orchestrator plans and routes that task to device capabilities; the policy layer independently authorizes each action; narrowly scoped execution tools perform the work; and observation/verification checks the result.
 
 For computer-use tasks, Nez must be able to decompose a natural-language outcome into granular steps, for example: open a browser, navigate to a website, search for a specified item, identify the intended result, open it and activate fullscreen. It must track task context across steps and adapt when the user redirects it.
 
-The model must never directly receive unrestricted control of the operating system. Existing cloud-consent, sensitive-action approval, least-privilege, audit, cancellation and verification rules continue to apply regardless of language or input modality.
+Hindi and Hinglish requests must follow exactly the same security, permission, cloud-consent, sensitive-action approval, least-privilege, audit, cancellation and verification rules as English requests. The model must never directly receive unrestricted control of the operating system.
 
 ### Acceptance criteria
 
-- The same supported task can be requested in English, Hindi or Hinglish and produce equivalent intended actions.
-- Mixed-language speech is transcribed and interpreted sufficiently to preserve names, app terms and action intent; uncertainty is surfaced rather than hidden.
+- Equivalent text requests in English, Devanagari Hindi, Roman Hindi and Hinglish produce equivalent structured task intent.
+- Automatic detection selects a compatible response language and script while preserving names, file names, device names, dates and technical terms.
+- Language-independent task contracts can be routed consistently across supported platforms.
 - Follow-up instructions resolve against the active task context where possible.
 - The user can interrupt or redirect an in-progress task, and the system stops or replans safely.
 - Multi-step computer actions expose meaningful progress and verify observable outcomes before reporting completion.
 - Ambiguous targets and consequential actions trigger clarification or the appropriate approval rather than an unsafe guess.
 
-These are product requirements and acceptance targets, not claims that multilingual voice or reliable computer-use execution is already implemented.
+These are product requirements and acceptance targets, not claims that multilingual understanding, multilingual voice or reliable computer-use execution is already implemented.
 
 ## 22. Floating desktop companion, interaction model and wake-word requirements
 
-<b>Status:</b> Confirmed product and UX requirements. The interface, wake-word engine and native Windows integration are planned; they are not yet implemented or validated.
+<b>Status:</b> Confirmed product and UX requirements. A basic Windows orb/panel and native expansion animation are implemented and visually tested. The full interaction experience, wake-word engine and broader native integration remain planned or need validation.
 
 ### Product experience and presentation
 
@@ -965,13 +990,22 @@ The two supported wake phrases are:
 - “Hey Nez”
 - “Nez”
 
-Both phrases are first-class activation phrases. The detector must tolerate natural differences in speaking tone, pitch, speed, volume, accent and pronunciation. The system should be tested across English, Hindi-influenced and Hinglish speech patterns. The wake-word requirement does not imply that every arbitrary similar-sounding utterance must activate the assistant; false activations must be measured and reduced.
+Both phrases are first-class activation phrases. The detector must support natural differences in speaking tone, pitch, speed, volume, accent and pronunciation. Test both phrases independently across English, Hindi-influenced speech and Hinglish. "Nez" may have a higher false-activation risk than "Hey Nez"; do not assume equivalent accuracy.
 
-A lightweight wake-word detector must run locally by default while Nez is running. It must not depend on cloud services or the main reasoning model. The detector may process a short rolling audio buffer in memory, but must not continuously save, transcribe or retain conversation audio. Full speech recognition and conversational processing begin only after a wake phrase or another explicit activation method.
+Push-to-talk is required and must remain available even when wake-word listening is disabled. Wake-word activation and push-to-talk feed the same central Nez conversation and task pipeline used by typed chat.
 
-Click-to-activate remains available. Push-to-talk may also be offered as an additional activation method. Users must have a clear control to disable microphone listening for privacy; when wake listening is disabled, click-to-activate and other permitted manual input methods remain available. The microphone/listening state must always be visible and unambiguous.
+### Three microphone lifecycle states
 
-After wake detection, Nez enters an active listening session, captures the user's instruction, interprets it through the existing multilingual intent pipeline, applies the normal security policy and responds or executes approved actions. After the session ends or times out, it returns to idle wake-word detection if microphone listening remains enabled.
+1. <b>Active conversation:</b> Microphone capture and ASR are active, Nez processes speech through the shared pipeline, optional TTS speaks responses and multi-turn conversation is supported.
+2. <b>Wake-word standby:</b> A lightweight local wake-word detector listens for "Hey Nez" or "Nez". Full ASR and unnecessary processing stop. Raw audio must not be streamed to cloud services or retained unnecessarily. Standby is low CPU/memory/power and its active state is visibly indicated.
+3. <b>Privacy sleep / microphone off:</b> Microphone capture stops completely, audio resources are released and wake-word detection is disabled. Re-enable wake listening or use explicit push-to-talk/manual activation.
+
+Two inactivity behaviors are required:
+
+- <b>Active-session inactivity timeout:</b> after no user interaction for the configured duration, stop full speech recognition and return to wake-word standby if enabled. Around 30 seconds is a proposed starting value, not a measured optimum.
+- <b>Extended inactivity timeout:</b> after a separately configured period, enter privacy sleep and turn the microphone completely off.
+
+The UI must show Recording, Processing speech, Speaking response, Wake-word standby, Microphone muted/off, Privacy sleep, Permission denied, Microphone unavailable and Recognition error. Provide immediate stop-listening and microphone-mute controls. A sleeping microphone cannot detect wake words.
 
 ### Captions, voice and task status
 
@@ -1017,4 +1051,4 @@ Nez \| UI/UX Design Specification
 
 Update this guide when a decision is explicitly confirmed, a technical choice is changed after testing, or a new requirement materially changes the product. When changing a decision, record the new decision and what it supersedes. Keep implementation status separate from planned scope.
 
-<b>Current status:</b> The Python backend and Flutter Windows client are implemented. The local FastAPI API, Ollama chat flow, Debug backend lifecycle, Flutter tests and Windows Release build have been verified. The companion layout still overflows, voice capabilities are not implemented, and Release-mode runtime shutdown remains unverified. See [Development-Progress-Log.md](Development-Progress-Log.md) for the current evidence, limitations and roadmap. Sections 18–20 have been reconstructed from the earlier UI screen inventory and existing architecture decisions; their original wording was not recovered.
+<b>Current status:</b> The Python backend, local FastAPI API, Ollama chat flow and Flutter Windows client are implemented. Device identity, registry storage, typed capability/permission/task contracts and a secure Python pairing foundation are also implemented as automated foundations. The pairing implementation has 15 focused passing tests; the devices test suite has 54 passing tests. Android does not exist as an application yet; the existing Flutter project is Windows-only. Universal device access, secure LAN discovery and communication, runtime permission enforcement, Android photo access and image transfer are not implemented. Multilingual voice is not implemented. See [Development-Progress-Log.md](Development-Progress-Log.md) for current evidence and the ordered roadmap.

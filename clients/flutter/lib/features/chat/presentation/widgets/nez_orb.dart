@@ -1,111 +1,235 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../app/nez_app.dart';
 import '../../../../core/window/nez_window_service.dart';
 
-class NezOrb extends StatelessWidget {
+class NezOrb extends StatefulWidget {
   const NezOrb({super.key, required this.onExpand});
 
   final VoidCallback onExpand;
 
   @override
+  State<NezOrb> createState() => _NezOrbState();
+}
+
+class _NezOrbState extends State<NezOrb> with TickerProviderStateMixin {
+  static const double _orbSize = 82;
+
+  final math.Random _random = math.Random();
+
+  late final AnimationController _breathingController;
+  late final AnimationController _gazeController;
+  late final AnimationController _blinkController;
+
+  Timer? _blinkTimer;
+  Timer? _gazeTimer;
+
+  Offset _gazeFrom = Offset.zero;
+  Offset _gazeTarget = Offset.zero;
+
+  bool _isHovered = false;
+  bool _isPressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _breathingController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4000),
+    )..repeat(reverse: true);
+
+    _gazeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+      value: 1,
+    );
+
+    _blinkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 125),
+    );
+
+    _scheduleNextBlink();
+    _scheduleNextGaze();
+  }
+
+  @override
+  void dispose() {
+    _blinkTimer?.cancel();
+    _gazeTimer?.cancel();
+
+    _breathingController.dispose();
+    _gazeController.dispose();
+    _blinkController.dispose();
+
+    super.dispose();
+  }
+
+  Offset get _currentGaze {
+    final progress = Curves.easeInOutCubic.transform(_gazeController.value);
+
+    return Offset.lerp(_gazeFrom, _gazeTarget, progress)!;
+  }
+
+  void _animateGaze(Offset target) {
+    _gazeFrom = _currentGaze;
+
+    _gazeTarget = Offset(
+      target.dx.clamp(-1.0, 1.0),
+      target.dy.clamp(-1.0, 1.0),
+    );
+
+    _gazeController.forward(from: 0);
+  }
+
+  void _scheduleNextBlink() {
+    _blinkTimer?.cancel();
+
+    final delay = 2800 + _random.nextInt(3200);
+
+    _blinkTimer = Timer(Duration(milliseconds: delay), () async {
+      if (!mounted) return;
+
+      await _blinkController.forward(from: 0);
+      if (!mounted) return;
+
+      await _blinkController.reverse();
+      if (!mounted) return;
+
+      if (_random.nextDouble() < 0.13) {
+        await Future.delayed(const Duration(milliseconds: 170));
+        if (!mounted) return;
+
+        await _blinkController.forward(from: 0);
+        if (!mounted) return;
+
+        await _blinkController.reverse();
+      }
+
+      if (mounted) {
+        _scheduleNextBlink();
+      }
+    });
+  }
+
+  void _scheduleNextGaze() {
+    _gazeTimer?.cancel();
+
+    final delay = 2400 + _random.nextInt(3000);
+
+    _gazeTimer = Timer(Duration(milliseconds: delay), () {
+      if (!mounted) return;
+
+      if (!_isHovered) {
+        _animateGaze(
+          Offset(
+            (_random.nextDouble() * 2 - 1) * 0.85,
+            (_random.nextDouble() * 2 - 1) * 0.7,
+          ),
+        );
+      }
+
+      _scheduleNextGaze();
+    });
+  }
+
+  void _handlePointerHover(PointerHoverEvent event) {
+    if (!_isHovered) return;
+
+    final local = event.localPosition;
+
+    final target = Offset(
+      ((local.dx / _orbSize) * 2 - 1) * 0.8,
+      ((local.dy / _orbSize) * 2 - 1) * 0.65,
+    );
+
+    if ((target - _gazeTarget).distance > 0.22) {
+      _animateGaze(target);
+    }
+  }
+
+  void _setHovered(bool value) {
+    if (_isHovered == value) return;
+
+    setState(() {
+      _isHovered = value;
+    });
+
+    if (!value) {
+      _animateGaze(Offset.zero);
+    }
+  }
+
+  void _setPressed(bool value) {
+    if (_isPressed == value) return;
+
+    setState(() {
+      _isPressed = value;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final interactionScale = _isPressed
+        ? 0.96
+        : _isHovered
+        ? 1.035
+        : 1.0;
+
     return SizedBox.expand(
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          // Main draggable and clickable orb.
           Center(
-            child: GestureDetector(
-              onTap: onExpand,
-              onPanStart: (_) {
-                unawaited(NezWindowService.startDragging());
+            child: MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              onEnter: (_) => _setHovered(true),
+              onExit: (_) {
+                _setHovered(false);
+                _setPressed(false);
               },
-              child: MouseRegion(
-                cursor: SystemMouseCursors.grab,
-                child: Container(
-                  width: 82,
-                  height: 82,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const RadialGradient(
-                      center: Alignment(-0.28, -0.32),
-                      radius: 1.15,
-                      colors: [
-                        Color(0xFF405E68),
-                        Color(0xFF263B45),
-                        Color(0xFF17242D),
-                      ],
-                      stops: [0.0, 0.58, 1.0],
-                    ),
-                    border: Border.all(
-                      color: NezApp.aqua.withValues(alpha: 0.72),
-                      width: 1.4,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: NezApp.aqua.withValues(alpha: 0.13),
-                        blurRadius: 34,
-                        spreadRadius: 2,
-                      ),
-                      BoxShadow(
-                        color: NezApp.aqua.withValues(alpha: 0.10),
-                        blurRadius: 18,
-                        spreadRadius: 0,
-                      ),
-                      const BoxShadow(
-                        color: Colors.black38,
-                        blurRadius: 14,
-                        offset: Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: NezApp.aqua.withValues(alpha: 0.10),
-                        ),
-                      ),
-                      const Icon(
-                        Icons.bubble_chart_rounded,
-                        color: NezApp.aqua,
-                        size: 34,
-                      ),
-                      Positioned(
-                        right: 13,
-                        bottom: 13,
-                        child: Container(
-                          width: 9,
-                          height: 9,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: NezApp.aqua,
-                            boxShadow: [
-                              BoxShadow(
-                                color: NezApp.aqua.withValues(alpha: 0.65),
-                                blurRadius: 8,
-                                spreadRadius: 1,
-                              ),
-                            ],
+              onHover: _handlePointerHover,
+              child: Listener(
+                onPointerDown: (_) => _setPressed(true),
+                onPointerUp: (_) => _setPressed(false),
+                onPointerCancel: (_) => _setPressed(false),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onExpand,
+                  onPanStart: (_) {
+                    unawaited(NezWindowService.startDragging());
+                  },
+                  child: AnimatedScale(
+                    scale: interactionScale,
+                    duration: const Duration(milliseconds: 190),
+                    curve: Curves.easeOutCubic,
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([
+                        _breathingController,
+                        _gazeController,
+                        _blinkController,
+                      ]),
+                      builder: (context, child) {
+                        return CustomPaint(
+                          size: const Size(_orbSize, _orbSize),
+                          painter: _NezCharacterPainter(
+                            breathing: _breathingController.value,
+                            gaze: _currentGaze,
+                            blink: _blinkController.value,
                           ),
-                        ),
-                      ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-
-          // Independent close button.
           Positioned(
             top: 7,
             right: 7,
@@ -125,14 +249,13 @@ class NezOrb extends StatelessWidget {
                       height: 29,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF202A32),
+                        color: const Color(0xFF302126),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          width: 1,
+                          color: Colors.white.withValues(alpha: 0.13),
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.24),
+                            color: Colors.black.withValues(alpha: 0.3),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -141,7 +264,7 @@ class NezOrb extends StatelessWidget {
                       child: Icon(
                         Icons.close_rounded,
                         size: 16,
-                        color: Colors.white.withValues(alpha: 0.82),
+                        color: Colors.white.withValues(alpha: 0.78),
                       ),
                     ),
                   ),
@@ -152,5 +275,222 @@ class NezOrb extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _NezCharacterPainter extends CustomPainter {
+  const _NezCharacterPainter({
+    required this.breathing,
+    required this.gaze,
+    required this.blink,
+  });
+
+  final double breathing;
+  final Offset gaze;
+  final double blink;
+
+  static const Color _surface = Color(0xFF292124);
+  static const Color _burgundy = Color(0xFF48252C);
+  static const Color _red = Color(0xFFC94F46);
+  static const Color _highlight = Color(0xFFE0786D);
+  static const Color _blue = Color(0xFF397A9B);
+  static const Color _deepBlue = Color(0xFF174A67);
+  static const Color _eyeWhite = Color(0xFFF1E9E6);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+
+    final breath = Curves.easeInOut.transform(breathing);
+
+    final radius = size.width * (0.405 + breath * 0.008);
+
+    final breathingGlow = 0.15 + breath * 0.07;
+
+    // Warmer red ambient glow.
+    canvas.drawCircle(
+      center,
+      radius + 8,
+      Paint()
+        ..color = _red.withValues(alpha: breathingGlow)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+    );
+
+    // Restrained blue reflected light.
+    canvas.drawCircle(
+      center.translate(7, 8),
+      radius * 0.9,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.75, 0.65),
+          radius: 1,
+          colors: [
+            _blue.withValues(alpha: 0.14),
+            _deepBlue.withValues(alpha: 0.055),
+            Colors.transparent,
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
+    );
+
+    // Sphere shadow.
+    canvas.drawCircle(
+      center.translate(0, 3),
+      radius + 1,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.48)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
+
+    // Main sphere with brighter burgundy and crimson tones.
+    final spherePaint = Paint()
+      ..shader = const RadialGradient(
+        center: Alignment(-0.38, -0.48),
+        radius: 1.3,
+        colors: [
+          Color(0xFF89515A),
+          Color(0xFF653640),
+          _burgundy,
+          _surface,
+          Color(0xFF171316),
+        ],
+        stops: [0, 0.25, 0.52, 0.8, 1],
+      ).createShader(Rect.fromCircle(center: center, radius: radius));
+
+    canvas.drawCircle(center, radius, spherePaint);
+
+    // Crimson surface reflection.
+    canvas.drawCircle(
+      center.translate(-radius * 0.35, -radius * 0.05),
+      radius * 0.78,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            _highlight.withValues(alpha: 0.20),
+            _red.withValues(alpha: 0.08),
+            Colors.transparent,
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: radius)),
+    );
+
+    // Fine outer rim.
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = _highlight.withValues(alpha: 0.32),
+    );
+
+    // Surface highlight.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: center.translate(-radius * 0.24, -radius * 0.56),
+        width: radius * 0.55,
+        height: radius * 0.16,
+      ),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.065)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+
+    _drawEyes(canvas, center, radius);
+  }
+
+  void _drawEyes(Canvas canvas, Offset center, double radius) {
+    final eyeOffsetX = radius * 0.29;
+    final eyeCenterY = center.dy - radius * 0.015;
+
+    final gazeX = gaze.dx * 2.5;
+    final gazeY = gaze.dy * 1.9;
+
+    final eyeHeight = math
+        .max(
+          1.8,
+          radius * 0.42 * (1 - Curves.easeInOut.transform(blink) * 0.96),
+        )
+        .toDouble();
+
+    final eyeWidth = radius * 0.205;
+
+    _drawEye(
+      canvas,
+      Offset(center.dx - eyeOffsetX + gazeX, eyeCenterY + gazeY),
+      eyeWidth,
+      eyeHeight,
+      -0.10,
+    );
+
+    _drawEye(
+      canvas,
+      Offset(center.dx + eyeOffsetX + gazeX, eyeCenterY + gazeY),
+      eyeWidth,
+      eyeHeight,
+      0.10,
+    );
+  }
+
+  void _drawEye(
+    Canvas canvas,
+    Offset center,
+    double width,
+    double height,
+    double rotation,
+  ) {
+    canvas.save();
+
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(rotation);
+
+    final eyeRect = Rect.fromCenter(
+      center: Offset.zero,
+      width: width,
+      height: height,
+    );
+
+    final eyeRRect = RRect.fromRectAndRadius(
+      eyeRect,
+      Radius.circular(width / 2),
+    );
+
+    canvas.drawRRect(
+      eyeRRect.shift(const Offset(0, 1.1)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.28)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
+
+    canvas.drawRRect(
+      eyeRRect,
+      Paint()
+        ..color = _eyeWhite
+        ..style = PaintingStyle.fill,
+    );
+
+    if (height > 4) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            -width * 0.23,
+            -height * 0.32,
+            width * 0.23,
+            height * 0.12,
+          ),
+          const Radius.circular(2),
+        ),
+        Paint()..color = Colors.white.withValues(alpha: 0.38),
+      );
+    }
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _NezCharacterPainter oldDelegate) {
+    return oldDelegate.breathing != breathing ||
+        oldDelegate.gaze != gaze ||
+        oldDelegate.blink != blink;
   }
 }

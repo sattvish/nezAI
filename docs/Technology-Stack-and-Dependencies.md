@@ -18,12 +18,12 @@ Core principles:
 
 | Layer | Recommended technology | Status |
 | --- | --- | --- |
-| Shared client | Flutter + Dart | Windows desktop client implemented; Android and other clients remain future phases |
-| Backend / intelligence core | Python | Implemented; backend test suite passes |
+| Shared client | Flutter + Dart | Windows desktop client implemented; staged UI updates need fresh validation; Android application has not been implemented |
+| Backend / intelligence core | Python | Implemented; current device foundation and backend have 111 passing Python tests with one warning |
 | Python environment and packages | uv | Selected; project environment used for tests; uv CLI/version and sync state not verified |
 | Version control | Git | Required |
 | IDE | Visual Studio Code | Current workspace is open at `D:\code\nezai` |
-| Windows build tools | Visual Studio Community, Desktop development with C++ | Flutter Windows Release build succeeds; Release runtime remains unverified |
+| Windows build tools | Visual Studio Community, Desktop development with C++ | Earlier Windows Release build and Debug/Release backend lifecycle tests succeeded; staged UI updates need a fresh build |
 | Orchestration | LangGraph | Initial recommendation |
 | Data validation | Pydantic | Recommended |
 | Local model runtime | Ollama on Windows | Configured with `qwen3.5:2b`; real local responses tested |
@@ -55,8 +55,8 @@ Python and Dart are the primary languages for the first Windows milestone. Do no
 | Visual Studio Code | Editor; opened workspace | Confirmed workspace path: `D:\code\nezai` |
 | Python 3.15 | Backend runtime | Project requires >=3.15; backend tests pass in the project environment |
 | uv | Python environment and dependency management | `uv.lock` exists; uv CLI/version and sync state not verified |
-| Git | Source control | Repository has local uncommitted changes; remote URL/history not verified |
-| Flutter SDK | Cross-platform client framework | Windows client implemented; `flutter analyze` and `flutter test` pass |
+| Git | Source control | `HEAD` matches `origin/main` at `75d57f619b39aea33d95060bdc55560b1bb1dd90`; staged UI/native changes are not in that checkpoint |
+| Flutter SDK | Cross-platform client framework | Windows client implemented; prior checkpoint tests passed; current staged UI needs fresh validation |
 | Dart SDK | Flutter language; included with Flutter | `dart format lib test` succeeds |
 | Visual Studio C++ workload | Windows Flutter desktop build toolchain | Release build succeeds; Release executable runtime not verified |
 | Android Studio + Android SDK | Android builds and emulator | Later platform phase; not verified |
@@ -177,7 +177,17 @@ Avoid a separate vector database server in the first version. Start with SQLite 
 | <code>numpy</code> | Audio data processing |
 | <code>scipy</code> | Optional signal processing |
 
-Additional requirements: local wake-word detection for “Hey Nez” and “Nez”, manual click-to-activate and optional push-to-talk, microphone permissions, audio capture/playback, speech recognition, speech synthesis and interruption handling. A lightweight local detector runs by default while Nez is running; it must not continuously record, transcribe, save or retain conversation audio. Full speech capture/transcription begins only after activation. The user can disable wake listening, with a clear microphone state. Piper requires its runtime and voice assets separately.
+Additional requirements: local wake-word detection for “Hey Nez” and “Nez”, manual click-to-activate and required push-to-talk, microphone permissions, audio capture/playback, speech recognition, speech synthesis and interruption handling. Wake-word listening is opt-in and must not continuously record, transcribe, save or retain conversation audio. Full speech capture/transcription begins only after activation or push-to-talk. The user can disable wake listening, with a clear microphone state. Piper requires its runtime and voice assets separately.
+
+### Microphone lifecycle contract
+
+Implement three distinct states:
+
+1. <b>Active conversation:</b> capture and ASR are active, speech enters the shared central conversation/task pipeline and optional TTS can speak a response.
+2. <b>Wake-word standby:</b> only a lightweight local wake-word detector listens for "Hey Nez" or "Nez"; full ASR stops and raw audio is not streamed to cloud services.
+3. <b>Privacy sleep / microphone off:</b> capture stops, audio resources are released and wake-word detection is disabled.
+
+The active-session inactivity timeout should stop full ASR and return to standby when wake listening remains enabled. The timeout can start around 30 seconds but must be measured rather than assumed optimal. A separate, configurable extended inactivity timeout must enter privacy sleep and completely turn off the microphone. Push-to-talk remains available when wake listening is disabled.
 
 ## 10. Vision and screen understanding
 
@@ -264,6 +274,20 @@ Scope file access. Ask before deleting, overwriting, moving sensitive files or m
 
 Use official APIs where possible. Protect tokens and credentials. Do not build every integration before a real workflow requires it.
 
+<b>Cross-device technology candidates</b>
+
+These are proposed candidates and design directions only; they are not validated selections, installed dependencies or implemented functionality:
+
+- <b>Local discovery:</b> mDNS/Bonjour for devices on the same Wi-Fi/LAN, followed by authenticated pairing.
+- <b>Local connection:</b> encrypted direct communication over Wi-Fi/LAN when paired devices are reachable locally.
+- <b>Remote connection:</b> registered devices use authenticated outbound connections to a relay/coordination service on different networks. Do not require router port forwarding or expose personal devices directly to the public internet.
+- <b>Task events:</b> WebSockets or an equivalent secure event channel for availability, progress, status, cancellation, retry and results.
+- <b>File transfer:</b> encrypted chunked transfer with integrity verification and explicit completion state; partial transfers must not be reported as successful.
+- <b>Device identity:</b> per-device cryptographic identity for registration, pairing, authentication and revocation.
+- <b>Bluetooth:</b> optional discovery or pairing assistance only, not the primary file-transfer mechanism.
+
+Keep local tasks useful without internet or relay access. The Python core and typed, versioned task/result contracts remain platform independent. Flutter is the preferred shared client; use Kotlin Android adapters and Swift macOS/iOS adapters for platform-specific APIs and restrictions.
+
 ## 15. Security, permissions and audit
 
 | Technology | Purpose |
@@ -274,8 +298,25 @@ Use official APIs where possible. Protect tokens and credentials. Do not build e
 | Windows Credential Manager / DPAPI | Windows credential protection |
 | <code>keyring</code> | Secure credential access abstraction |
 | <code>cryptography</code> | Cryptographic operations |
+| Per-device cryptographic identity | Persistent UUID identity and Ed25519 signing; pairing foundation implemented in Python |
 | Pydantic | Validate permission and tool contracts |
 | SQLite audit events | Record actions and outcomes |
+
+## 15A. Device identity, registry and pairing foundation
+
+The implemented Python foundation uses standard-library JSON persistence, UUIDs, dataclasses and Pydantic-compatible typed validation patterns; cryptographic operations use <code>cryptography</code>, and Windows key persistence uses <code>keyring</code> against Windows Credential Manager. It includes:
+
+- Persistent identity with UUID, hostname, platform and creation timestamp.
+- Platform-specific application data storage and the <code>NEZ_DEVICE_DATA_DIR</code> override.
+- Local device records, capabilities, paired timestamps and last-seen metadata.
+- Typed capability, permission request, approval, grant and task contracts.
+- Ed25519 offers, challenges, verification codes, approval responses and receipts.
+- Bilateral trusted-device records, changed-key detection and revocation.
+- Time-limited, in-memory pairing sessions.
+
+The contracts validate identity relationships, capability IDs, permission scopes, timestamps, expiry and JSON-compatible task payloads. They are data and validation contracts, not runtime permission enforcement.
+
+Pairing is not integrated with FastAPI, Flutter, LAN discovery or network transport. Windows Credential Manager is the only production key store currently supported. Android Keystore, native Android photo access and Android secure-storage integration are future platform requirements. Receipt retry/distributed recovery, cross-process locking and encrypted authenticated transport also remain to be implemented.
 
 Mandatory controls:
 
@@ -292,20 +333,25 @@ The model, mode and agent are not security authorities. The global policy layer 
 
 ## 16. Backend communication and optional infrastructure
 
-- FastAPI for Python APIs where a process boundary is required.
+- FastAPI for Python APIs where a process boundary is required (implemented for the local API).
 - REST for request/response operations.
-- WebSockets for streaming, task updates and real-time events.
-- Versioned, typed contracts between clients, device runtimes, execution nodes and coordination services.
-- Secure outbound connections from registered devices; do not expose personal computers directly to the public internet by default.
+- WebSockets or an equivalent event channel for streaming, task updates and real-time events (candidate).
+- Versioned, typed contracts between clients, device agents, execution nodes and coordination services.
+- Per-device cryptographic identity and authenticated pairing/registration (design requirement; implementation planned).
+- Encrypted direct Wi-Fi/LAN communication when paired devices share a network (candidate).
+- Authenticated outbound relay/coordination for different-network communication (candidate).
+- Encrypted chunked file transfer with integrity verification (candidate).
+- mDNS/Bonjour local discovery (candidate).
+- Do not require router port forwarding or expose personal devices directly to the public internet.
 
 Optional future infrastructure:
 
+- An authenticated remote relay/coordination service for different-network access. Provider and deployment design are not selected.
 - PostgreSQL for coordination-server data if needed.
 - Caddy as a reverse proxy if needed.
-- Tailscale or WireGuard for private connectivity.
 - Docker Compose for local infrastructure testing.
 
-No initial requirement for Redis, Kafka, Kubernetes, microservices or a separate vector database. The optional coordination server must not be required for useful local mobile operation.
+No initial requirement for Redis, Kafka, Kubernetes, microservices or a separate vector database. The optional relay must not be required for useful local operation. Bluetooth is optional for discovery/pairing assistance, not primary transfer.
 
 ## 17. Logging, resilience and monitoring
 
@@ -394,15 +440,23 @@ This is a proposed logical layout. Adjust it as module boundaries become clear w
 
 ## 21. Installation and implementation order
 
-1. <b>Development foundation:</b> Verify the existing Python 3.15/uv environment and Git configuration; verify Flutter, Dart and Visual Studio C++ build tools before starting the Windows client. Validate package compatibility incrementally.
-2. <b>Repository and proof of concept:</b> create Git repository, Python environment, initial Flutter Windows app, core contracts and tests.
-3. <b>AI foundation:</b> install Ollama, benchmark local models, add Pydantic, LangGraph and model-provider interfaces.
-4. <b>Backend and memory:</b> add FastAPI/Uvicorn if needed, SQLite, FTS5 and aiosqlite.
-5. <b>Security and workflows:</b> permission engine, cloud consent, approvals, secure credentials, audit events and cancellation.
-6. <b>Advanced capabilities:</b> prototype the floating companion and native Windows window adapter; benchmark local wake-word detection; then add speech recognition, text-to-speech, vision, browser, desktop automation and document processing as separate tested increments.
-7. <b>Windows release:</b> integrations, packaging, backups, updates and release hardening.
-8. <b>Android:</b> Android SDK, Kotlin adapters, permissions, offline queues and cross-device workflows.
-9. <b>Apple platforms:</b> macOS/iOS toolchains and Swift adapters.
+Use this finalized engineering sequence:
+
+1. Repository/source audit and performance baseline.
+2. Evaluate local ASR and wake-word technologies.
+3. Windows push-to-talk and editable transcript.
+4. Local wake-word support for both "Hey Nez" and "Nez".
+5. Active-conversation inactivity timeout.
+6. Wake-word standby and separate privacy sleep with the microphone fully off.
+7. Automated tests and real Windows microphone validation.
+8. Optional TTS, multi-turn voice conversation, interruption and spoken task updates.
+9. Shared cross-platform contracts and task orchestration.
+10. Windows Computer Use Engine and complete execution vertical slice.
+11. Windows-Android LAN task routing and file workflow.
+12. Expand integrations and platform agents incrementally.
+13. Continuous performance, security and reliability validation.
+
+Cross-platform architecture starts early, but native platform agents are added incrementally rather than simultaneously.
 
 ## 22. Explicitly not required at the beginning
 
@@ -421,9 +475,13 @@ These should only be introduced when a measured requirement justifies them.
 
 Keep these as proposals until tested:
 
-- Flutter Windows proof-of-concept results and final client commitment.
-- Exact boundary between local device runtime, optional coordination server and execution nodes.
+- mDNS/Bonjour discovery, secure local transport and authenticated outbound relay design.
+- WebSockets versus an equivalent task-event transport.
+- Cryptographic identity, key establishment, encrypted chunking and transfer-resumption design.
+- Exact boundary between local device agents, optional coordination service and execution nodes.
+- Flutter Android, Kotlin Android and Swift Apple adapter validation on their target platforms.
 - Final local reasoning, vision and embedding models after benchmarking.
+- Whether the existing local model is sufficient for Hindi, Roman Hindi and Hinglish task understanding.
 - Final voice runtime and voice assets.
 - sqlite-vec compatibility and whether vector retrieval is needed.
 - Exact tool permission matrix and default scopes.
@@ -431,25 +489,29 @@ Keep these as proposals until tested:
 - Whether FastAPI runs as a separate local process or within a coordinated backend deployment.
 - Backup, retention and memory deletion controls.
 - Installer, signing and update mechanism.
+- Final local ASR and wake-word engine selections after independent Windows benchmarks.
+- Active-session and extended inactivity timeout defaults after real usage measurements.
 
 ## 24. Current setup status
 
-The status below reflects the latest verified implementation results. File presence alone is not treated as proof that runtime behaviour works. The canonical progress log is [Development-Progress-Log.md](Development-Progress-Log.md).
+The status below distinguishes the prior verified checkpoint from staged changes that have not been freshly validated. File presence alone is not treated as proof that runtime behaviour works. The canonical progress log is [Development-Progress-Log.md](Development-Progress-Log.md).
 
 | Component | Current status |
 | --- | --- |
 | Workspace | Confirmed: `D:\code\nezai` |
-| Git checkout | Present; local uncommitted changes remain. Remote URL and commit history are not verified |
-| Python backend | Core configuration, logging, orchestration and provider abstraction implemented; 39 Python tests pass |
+| Git checkpoint | `75d57f619b39aea33d95060bdc55560b1bb1dd90` is `HEAD` and matches `origin/main`; eight UI/native files have staged changes after that checkpoint |
+| Python backend | Core configuration, logging, orchestration and provider abstraction implemented; the earlier checkpoint recorded 39 passing Python tests |
 | Provider and model | Mock and Ollama providers implemented; Ollama configured with `qwen3.5:2b`; real local responses tested |
 | Local API | FastAPI health and chat endpoints implemented and tested at `127.0.0.1:8765` |
 | Flutter Windows client | Implemented; communicates with the API and starts the backend when needed |
-| Backend process ownership | Windows Job Object manages the client-owned backend; Debug runtime shutdown verified |
-| Orb and companion panel | Implemented in one transparent native window; draggable/clickable orb, direct close button, panel open/collapse and chat composer are present |
-| Layout | Known unresolved Flutter overflow: 72 pixels horizontally and 102 pixels vertically; temporary clipping is accepted |
-| Flutter validation | `dart format lib test` succeeds; `flutter analyze` reports no issues; all 12 Flutter tests pass |
-| Windows build | `flutter build windows` Release build succeeds; Release executable runtime/shutdown not verified |
+| Backend process ownership | Windows Job Object manages the client-owned backend; startup and shutdown were tested in Debug and Release at the prior checkpoint |
+| Orb and companion panel | Orb/panel expansion animation implemented and visually tested; dark burgundy/red palette applied and accepted |
+| Latest UI updates | Staged after the prior checkpoint; need fresh visual/layout, formatting, analyzer, test and build verification |
+| Flutter validation | Earlier checkpoint included formatting and 12 passing Flutter tests. Analyzer output had Material import deprecation notices; a follow-up import change has not been re-analyzed |
+| Windows build | Earlier Release build succeeded; staged UI updates need a fresh build |
 | Voice | Active listening, microphone input, speech recognition, voice commands and speech output are not implemented |
+| Universal device access | Confirmed requirement; not implemented |
+| Automatic multilingual text understanding | Confirmed requirement; Hindi/English/Hinglish capability and existing local-model suitability have not been validated |
 | Android client/toolchain | Planned as the second platform milestone |
 
 ---
@@ -462,21 +524,22 @@ The status below reflects the latest verified implementation results. File prese
 
 ### Capability pipeline
 
-1. <b>Input:</b> Accept text and voice. While Nez is running and microphone listening is enabled, a lightweight local wake-word detector monitors a short in-memory audio buffer for “Hey Nez” or “Nez”. Full speech capture and transcription begin only after wake-word or manual activation and the required microphone permission.
-2. <b>Speech recognition:</b> Convert speech to text while preserving Hindi, English and Hinglish code-switching, app names, product names and technical terms. Evaluate recognition quality on representative accents and noisy environments.
-3. <b>Intent and context:</b> Use the central orchestrator and model gateway to interpret conversational intent, resolve references using active task context, identify ambiguity and produce validated structured task intent.
-4. <b>Planning:</b> Convert the requested outcome into small, observable steps with preconditions, expected results, risk classification and cancellation points.
+1. <b>Text language and script detection:</b> Automatically detect Hindi in Devanagari or Roman script, English, and Hinglish/mixed-language text. Preserve file names, device names, dates and technical terms.
+2. <b>Intent and context:</b> Interpret conversational intent, resolve references using active task context, identify ambiguity and produce a validated, language-independent structured task representation.
+3. <b>Voice:</b> Add speech recognition and speech output in the finalized Windows voice sequence. Do not claim multilingual voice support until recognition and output are implemented and tested. Voice must apply the same task and security contracts.
+4. <b>Planning:</b> Convert the structured request into small, observable steps with preconditions, expected results, risk classification and cancellation points.
 5. <b>Policy gate:</b> Independently validate each action, permissions, cloud-consent requirements and sensitive-action approvals. Language understanding or model confidence never grants permission.
-6. <b>Execution adapters:</b> Route actions to the narrowest suitable tool: official API where available, Playwright for browser workflows, Windows UI Automation/accessibility for native controls, and visual/mouse/keyboard interaction only as a controlled fallback.
-7. <b>Observation and verification:</b> Inspect the resulting page, application state or other permitted evidence; retry, replan, ask the user or stop when the expected result is not confirmed.
-8. <b>Live collaboration:</b> Stream task status to Flutter, accept user interruption/redirection, and preserve the active task context for follow-up instructions.
+6. <b>Execution adapters:</b> Route actions to the narrowest suitable tool/device capability. The AI model does not directly execute operating-system actions.
+7. <b>Observation and verification:</b> Inspect permitted evidence; retry, replan, ask the user or stop when the expected result is not confirmed.
+8. <b>Live collaboration:</b> Stream task status to clients, accept user interruption/redirection, and preserve active task context for follow-up instructions.
 
 ### Candidate technologies already represented in this stack
 
-- Voice input / speech-to-text: faster-whisper is a candidate; its Hindi-English code-switching accuracy must be benchmarked before selection.
+- Voice input / speech-to-text: faster-whisper is a candidate for the planned Windows voice milestone; its Hindi-English code-switching accuracy must be benchmarked before selection.
 - Voice output: Piper is a local text-to-speech candidate; evaluate Hindi and English voice availability and quality separately.
 - Audio I/O: sounddevice, soundfile and numpy are candidates, subject to Python 3.15 compatibility checks.
 - Intent interpretation and orchestration: central Python orchestrator, Pydantic structured schemas and LangGraph workflows.
+- Local model suitability: evaluate the existing configured Ollama model on Hindi Devanagari, Roman Hindi, English, Hinglish and code-switched task examples before deciding whether it is sufficient; no result is established yet.
 - Local/cloud model access: Ollama and optional cloud provider adapters through the model gateway. Cloud use still requires consent for each individual request.
 - Browser execution: Playwright.
 - Windows native execution: Windows UI Automation, pywinauto, pywin32 and comtypes.
@@ -497,9 +560,9 @@ These are planned components/candidates, not a statement that the packages are i
 
 ### Validation milestones
 
-- Establish a Hindi, English and Hinglish text test set, including code-switching and contextual follow-ups.
-- Benchmark speech recognition on the same test set before committing to a speech model.
-- Test equivalent text requests across languages and compare the resulting structured intents.
+- Evaluate the existing local model with a Hindi Devanagari, Roman Hindi, English and Hinglish text set, including code-switching and contextual follow-ups.
+- Test equivalent text requests across languages/scripts and compare structured intents and compatible responses.
+- Benchmark speech recognition separately before committing to a speech model in the planned Windows voice milestone.
 - Build a limited browser workflow such as opening YouTube, searching for a named video, opening the selected result and entering fullscreen.
 - Test corrections such as "not that one, open the second result" while the task is active.
 - Test interruption, cancellation, ambiguous targets, permission denial, failed clicks and recovery.
@@ -537,7 +600,7 @@ Evaluate a dedicated local keyword-spotting engine. Candidate options include:
 - <code>sherpa-onnx</code>: local keyword-spotting candidate; assess supported models, phrase configuration and Windows deployment.
 - Picovoice Porcupine SDK: alternative candidate; assess custom wake phrase support, licensing, account/key requirements and offline runtime terms.
 
-These are evaluation candidates only. Do not install all of them. Select one only after testing both “Hey Nez” and “Nez”, natural pronunciation variation, supported accents, false activations, missed activations, activation latency, idle CPU/RAM use, Python 3.15 compatibility, Windows packaging and licence terms. If a candidate cannot support the standalone “Nez” phrase reliably, record that limitation rather than silently dropping the requirement.
+These are evaluation candidates only; the architecture must remain vendor-neutral. Select one only after testing Windows compatibility, local/offline operation, custom phrase support, both “Hey Nez” and “Nez”, false activation and missed detection rates, detection latency, CPU/memory use, microphone compatibility, licensing/commercial terms, access-key/account requirements and packaging/distribution requirements. Benchmark the two phrases independently. “Nez” may produce more accidental activations.
 
 The wake detector must run locally while the application is running and must not depend on the cloud or the main reasoning model. It should use a bounded in-memory audio buffer and discard audio that is not needed for detection. It must not save or continuously transcribe microphone conversations. Full speech-to-text starts only after activation. The detector must stop when the user disables microphone listening or exits Nez.
 
@@ -578,6 +641,55 @@ These are logical boundaries, not a requirement to create all directories immedi
 - Test the selected wake engine independently before integrating it with ASR, TTS or the central orchestrator.
 
 Do not change the existing core stack solely to implement this interface. Additional packages should be introduced only after these proof-of-concept and compatibility gates pass.
+
+## Speech recognition, language and routing requirements
+
+Evaluate English, Hindi in Devanagari, Roman Hindi and Hinglish/code-switching. A selected ASR adapter must return:
+
+- Transcribed text.
+- Language metadata.
+- Confidence or uncertainty information.
+
+Audio capture, wake-word detection, ASR and TTS must remain replaceable behind interfaces. Confirmed speech input enters the same central conversation and task pipeline as typed chat. Use lightweight deterministic routing for obvious, low-risk actions and the central model/orchestrator for complex, ambiguous and multi-step work. A consequential action must trigger clarification when transcription uncertainty could change the result. Validate structured model output before execution. Models cannot authorize permissions or bypass security policy.
+
+## Performance, security and platform requirements
+
+Performance is a first-class product requirement. Measure p50 and p95 for:
+
+- Microphone activation latency.
+- Wake-word detection latency.
+- False activation and missed detection rates.
+- Active-session startup latency.
+- Speech recognition completion latency.
+- Time to first response token.
+- TTS startup latency.
+- Total response latency.
+- Wake-word standby CPU and memory.
+- Battery/power impact where applicable.
+- Flutter UI responsiveness.
+
+Test cold and warm operation separately, and local/offline operation separately from optional cloud services. Capture audio, ASR, inference, TTS and automation must run outside the Flutter UI thread. Use asynchronous operations, bounded concurrency, cancellation and reliable resource cleanup. Do not report performance targets as achieved until measurements exist.
+
+Security and privacy requirements:
+
+- Wake-word detection is local.
+- No raw audio is streamed to cloud services before activation.
+- Wake-word listening is opt-in.
+- Microphone state is always visible.
+- Immediate microphone-off and stop-listening controls are available.
+- Raw audio is not retained unnecessarily.
+- Microphone resources are released on stop, cancellation, error and shutdown.
+- Sensitive actions require appropriate confirmation.
+- Voice instructions cannot bypass permission checks.
+- Every cloud model request requires explicit per-request consent.
+- Device access requires pairing, permissions and capability validation.
+
+Platform behavior:
+
+- <b>Windows:</b> first deep voice/computer-use platform. Software wake-word detection while the application is running is in scope; waking a sleeping computer is not promised without verified hardware and OS support.
+- <b>Android:</b> respect microphone permissions and foreground-service rules. Background listening is opt-in and visibly indicated where supported.
+- <b>iOS:</b> do not promise unrestricted third-party custom wake-word listening equivalent to Siri. Prefer App Intents, Shortcuts, explicit activation and permitted integrations.
+- <b>macOS:</b> evaluate microphone permissions and background execution separately from Windows.
 
 ## Core architecture requirement — Intelligent mode resolution
 

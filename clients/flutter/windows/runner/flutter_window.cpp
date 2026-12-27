@@ -3,6 +3,7 @@
 
 #include <dwmapi.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <optional>
@@ -11,6 +12,14 @@
 #include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+constexpr UINT_PTR kWindowAnimationTimerId = 1001;
+constexpr UINT kWindowAnimationIntervalMs = 16;
+constexpr ULONGLONG kWindowAnimationDurationMs = 280;
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -271,44 +280,144 @@ bool FlutterWindow::SetWindowMode(const std::string& mode) {
   const UINT dpi = GetDpiForWindow(window);
   const double scale_factor = dpi == 0 ? 1.0 : dpi / 96.0;
 
-  // Give the orb enough transparent space for its outer glow.
+  // Preserve the existing logical dimensions and orb glow area.
   const int logical_width = mode == "orb" ? 144 : 440;
   const int logical_height = mode == "orb" ? 144 : 640;
 
-  const int width =
+  const int target_width =
       static_cast<int>(std::round(logical_width * scale_factor));
 
-  const int height =
+  const int target_height =
       static_cast<int>(std::round(logical_height * scale_factor));
 
-  // Preserve the window's top-left position.
+  const int current_width = bounds.right - bounds.left;
+  const int current_height = bounds.bottom - bounds.top;
+
+  // Stop an existing animation before starting another.
+  KillTimer(window, kWindowAnimationTimerId);
+  window_animation_active_ = false;
+
+  if (current_width == target_width &&
+      current_height == target_height) {
+    flutter_controller_->ForceRedraw();
+    return true;
+  }
+
+  animation_start_width_ = current_width;
+  animation_start_height_ = current_height;
+
+  animation_target_width_ = target_width;
+  animation_target_height_ = target_height;
+
+  window_animation_start_ = GetTickCount64();
+  window_animation_active_ = true;
+
+  if (SetTimer(
+          window,
+          kWindowAnimationTimerId,
+          kWindowAnimationIntervalMs,
+          nullptr) == 0) {
+    window_animation_active_ = false;
+
+    if (!SetWindowPos(
+            window,
+            nullptr,
+            bounds.left,
+            bounds.top,
+            target_width,
+            target_height,
+            SWP_NOZORDER | SWP_NOACTIVATE)) {
+      return false;
+    }
+
+    flutter_controller_->ForceRedraw();
+  }
+
+  return true;
+}
+
+void FlutterWindow::AnimateWindowStep() {
+  HWND window = GetHandle();
+
+  if (window == nullptr || !window_animation_active_) {
+    return;
+  }
+
+  RECT bounds{};
+
+  if (!GetWindowRect(window, &bounds)) {
+    KillTimer(window, kWindowAnimationTimerId);
+    window_animation_active_ = false;
+    return;
+  }
+
+  const ULONGLONG elapsed =
+      GetTickCount64() - window_animation_start_;
+
+  const double progress = std::min(
+      1.0,
+      static_cast<double>(elapsed) /
+          static_cast<double>(kWindowAnimationDurationMs));
+
+  // Ease-out cubic: quick initial movement, gentle finish.
+  const double inverse = 1.0 - progress;
+  const double eased_progress = 1.0 - inverse * inverse * inverse;
+
+  const int width = static_cast<int>(std::round(
+      animation_start_width_ +
+      (animation_target_width_ - animation_start_width_) *
+          eased_progress));
+
+  const int height = static_cast<int>(std::round(
+      animation_start_height_ +
+      (animation_target_height_ - animation_start_height_) *
+          eased_progress));
+
+  const bool completed = progress >= 1.0;
+
+  const int final_width =
+      completed ? animation_target_width_ : width;
+
+  const int final_height =
+      completed ? animation_target_height_ : height;
+
+  // Keep the top-left corner fixed throughout the animation.
   if (!SetWindowPos(
           window,
           nullptr,
           bounds.left,
           bounds.top,
-          width,
-          height,
-          SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
-    return false;
+          final_width,
+          final_height,
+          SWP_NOZORDER | SWP_NOACTIVATE)) {
+    KillTimer(window, kWindowAnimationTimerId);
+    window_animation_active_ = false;
+    return;
   }
 
-  // Explicitly synchronize the Flutter child view with the new
-  // native client dimensions.
-  SetChildContent(flutter_controller_->view()->GetNativeWindow());
+  if (completed) {
+    KillTimer(window, kWindowAnimationTimerId);
+    window_animation_active_ = false;
 
-  flutter_controller_->ForceRedraw();
+    flutter_controller_->ForceRedraw();
 
-  RedrawWindow(
-      window,
-      nullptr,
-      nullptr,
-      RDW_INVALIDATE | RDW_ALLCHILDREN);
-
-  return true;
+    RedrawWindow(
+        window,
+        nullptr,
+        nullptr,
+        RDW_INVALIDATE | RDW_ALLCHILDREN);
+  }
 }
 
 void FlutterWindow::OnDestroy() {
+  HWND window = GetHandle();
+
+  if (window != nullptr) {
+    KillTimer(window, kWindowAnimationTimerId);
+  }
+
+  window_animation_active_ = false;
+
   backend_channel_.reset();
   window_channel_.reset();
 
@@ -328,6 +437,14 @@ LRESULT FlutterWindow::MessageHandler(
     UINT const message,
     WPARAM const wparam,
     LPARAM const lparam) noexcept {
+  // Handle our native resize animation before forwarding messages
+  // to Flutter's window procedure.
+  if (message == WM_TIMER &&
+      wparam == kWindowAnimationTimerId) {
+    AnimateWindowStep();
+    return 0;
+  }
+
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(

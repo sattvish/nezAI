@@ -22,7 +22,7 @@ Nez is one assistant with a central orchestrator, switchable working modes and r
 The experience should support:
 
 - Text and voice conversations.
-- Manual activation, optional wake-word activation and push-to-talk.
+- Manual activation, push-to-talk and hands-free wake-word activation with "Hey Nez" and "Nez".
 - Local model processing where supported.
 - Optional cloud models, with explicit approval for every individual cloud request.
 - Project-aware memory with visible scope and user controls.
@@ -89,7 +89,8 @@ The central orchestrator decides whether delegation is useful. Agents are reusab
 - Sensitive actions require a separate approval step.
 - Users must be able to inspect and revoke permissions.
 - Screen capture is on demand, not continuous surveillance.
-- Wake-word detection must be distinguishable from full speech capture.
+- Recording, speech processing, speaking, wake-word standby, microphone muted/off and privacy sleep must be distinguishable.
+- Push-to-talk must remain available while wake-word listening is disabled.
 - Microphone activity and task activity are separate states.
 - The UI must never claim an action succeeded before the result is verified.
 - Emergency stop must be accessible during active execution.
@@ -124,7 +125,7 @@ Priority definitions:
 | 18 | Security and Permissions Center | Windows, Android | P0 |
 | 19 | Activity and Audit History | Windows, Android | P1 |
 | 20 | Integrations Manager | Windows, Android | P2 |
-| 21 | Devices and Synchronization | Windows, Android | P1 |
+| 21 | Devices and Synchronization | Windows, Android | P1 — design target only; Android and pairing UI are not implemented |
 | 22 | Notifications Center | Windows, Android | P1 |
 | 23 | General and Appearance Settings | Windows, Android | P1 |
 | 24 | Help, About and Legal | Windows, Android | P2 |
@@ -147,7 +148,7 @@ These are 24 design targets, not necessarily 24 separate routes. Dialogs, drawer
 - Remembered position, multi-monitor support and optional always-on-top.
 - Context menu and clear hide-versus-quit behaviour.
 
-<b>States to design:</b> Idle, Sleeping, Wake detected, Listening, Processing, Responding, Executing, Waiting for approval, Completed, Failed and Cancelled. Listening, speaking and task execution can overlap internally; show actual microphone and task state separately.
+<b>States to design:</b> Idle, Sleeping, Wake detected, Recording, Processing speech, Speaking response, Wake-word standby, Microphone muted/off, Privacy sleep, Permission denied, Microphone unavailable, Recognition error, Executing, Waiting for approval, Completed, Failed and Cancelled. Listening, speaking and task execution can overlap internally; show actual microphone and task state separately.
 
 <b>Suggested copy</b>
 
@@ -570,19 +571,26 @@ Design an image and screenshot understanding workspace for Nez. Include upload i
 - Microphone permission and wake listening toggle.
 - Input/output device selection.
 - Wake phrases “Hey Nez” and “Nez”.
+- Both wake phrases enabled together by default where engine support permits.
 - Sensitivity and microphone test.
+- Separate active-session timeout and extended inactivity/privacy-sleep timeout controls.
+- Immediate stop-listening and microphone-mute controls.
 - Speech recognition and TTS engine.
-- Hindi, English and Hinglish preferences.
+- Automatic response language for Hindi (Devanagari or Roman), English and Hinglish/mixed-language text.
+- Optional manual response-language override as a future setting.
 - Voice selection, speed and volume.
 - Live captions, push-to-talk, manual activation and interruption.
+
+Automatic text-language behavior is a confirmed requirement. Voice recognition and speech output remain separate planned capabilities; this settings mockup must not imply multilingual voice is implemented.
 
 <b>Suggested copy</b>
 
 - Heading: “Voice and language”
 - Description: “Make Nez comfortable to talk to.”
 - Wake phrase: “Hey Nez”
-- Status: “Wake-word detection enabled”
-- Privacy: “Only local wake-word detection runs while listening is enabled. Full speech capture starts after activation.”
+- Status: “Wake-word standby — listening locally”
+- Privacy: “Wake-word standby uses a local detector. It is not active conversation, and no raw audio is sent to the cloud.”
+- Sleep: “Privacy sleep — microphone off”
 - Toggle: “Show live captions”
 - Test: “Test your microphone”
 
@@ -702,7 +710,7 @@ Design an Activity and Audit History screen for Nez. Create a searchable timelin
 
 Design an Integrations Manager for Nez. Create a directory with service cards for Gmail, Google Calendar, Notion, GitHub, Figma and Microsoft applications. Each card includes logo, name, short description, connection status, Connect/Disconnect, granted permissions, last synchronization and Manage access. Include search and Connected/Available filters. Show exactly what capabilities and data scopes are available. Do not imply that connecting a service grants unlimited access.
 
-### 21. Devices and Synchronization — P1
+### 21. Devices and Universal Access — P1
 
 <b>Purpose:</b> Manage multiple devices and connectivity.
 
@@ -711,22 +719,26 @@ Design an Integrations Manager for Nez. Create a directory with service cards fo
 - Current and registered devices.
 - Device name/type, online/offline, last seen and sync status.
 - Pending sync items and local/offline status.
-- Remote execution availability.
-- Device permissions and remove-device action.
-- Sync settings.
+- Pairing state, device identity and advertised capabilities.
+- Available operations and permission scopes for each device.
+- Local-network connection or authenticated remote-relay status.
+- Remote execution availability, task progress and cancellation.
+- Gallery and file search, image/video previews, multi-selection and transfer progress.
+- Device permissions, revoke/remove action and transfer verification result.
+- Local/offline functionality and retry status.
 
 <b>Suggested copy</b>
 
 - Heading: “Your connected devices”
-- Description: “Keep your Nez workspace available across your devices.”
-- Statuses: “Online”, “Offline”, “Syncing”
+- Description: “Find and use permitted capabilities on your connected devices.”
+- Statuses: “Online”, “Offline”, “Local connection”, “Relay connection”, “Transferring”
 - Notice: “Your mobile assistant can continue with supported local features while your computer is offline.”
 
 <b>Copyright:</b> Standard application notice.
 
 <b>Google Stitch prompt</b>
 
-Design a Devices and Synchronization screen for Nez. Show current Windows device, registered Android devices and future macOS/iOS placeholders. Each device shows name/type, online/offline status, last seen, synchronization status, pending sync items, local functionality, remote execution availability, permissions and remove action. Clearly distinguish local mobile functionality from capabilities requiring an online Windows execution node. Do not make an always-on desktop appear mandatory for the mobile assistant to function.
+Design a Devices and Universal Access screen for Nez. Show paired Windows and Android devices first, with later macOS/iOS placeholders. Include device identity, capabilities, permissions, availability and task status. Show that direct encrypted Wi-Fi/LAN is preferred on a shared network and an authenticated outbound relay is used across networks; do not imply router port forwarding or direct public exposure. Bluetooth may assist discovery/pairing but is not the file-transfer path. Include a gallery workflow with Android image search, metadata and thumbnails, preview, multi-selection, choosing a Windows destination, encrypted transfer progress, integrity verification, cancellation and explicit partial/failure states. Clearly distinguish local/offline functionality from operations requiring a reachable device. A device agent exposes only platform-supported, user-permitted capabilities; do not imply unrestricted application or operating-system control.
 
 ### 22. Notifications Center — P1
 
@@ -809,6 +821,7 @@ These are required design states, not necessarily separate routes.
 | Empty states | No conversations, projects, tasks or memories |
 | Loading | Model loading, response generation and file processing |
 | Error | Network, model, provider and tool errors |
+| Voice states | Recording, processing speech, speaking response, wake-word standby, muted/off, privacy sleep, permission denied, microphone unavailable and recognition error |
 | Offline | No internet, disconnected device and local-only operation |
 | Permission denied | Microphone, file, browser and screen permissions |
 | Model unavailable | Model not installed or insufficient resources |
@@ -985,20 +998,23 @@ This table separates implemented desktop behaviour from product requirements tha
 | Component | Documented status |
 | --- | --- |
 | Workspace | Confirmed at `D:\code\nezai` |
-| Python backend | Configuration, logging, orchestration, mock/Ollama providers and FastAPI health/chat endpoints implemented; 39 Python tests pass |
+| Python backend | Configuration, logging, orchestration, mock/Ollama providers, FastAPI health/chat endpoints and the automated device/registry/pairing foundation are implemented |
+| Python verification | <code>tests/devices/test_pairing.py</code>: 15 passed; <code>tests/devices</code>: 54 passed; full Python suite: 111 passed, 1 warning |
 | Local model | Ollama configured with `qwen3.5:2b`; real local responses verified |
 | Flutter Windows application | Implemented; communicates with local API and automatically starts the backend when needed |
-| Backend process ownership | Windows Job Object manages the backend started by the client; Debug shutdown verified |
-| Orb and companion panel | One transparent native window switches between orb and panel; orb is draggable/clickable and has a close button; panel opens and collapses |
+| Backend process ownership | Windows Job Object manages the backend started by the client; Debug and Release startup/shutdown were tested at the prior checkpoint |
+| Orb and companion panel | Native Windows orb/panel expansion animation was visually tested; palette changes were applied and accepted |
 | Chat interface | Header, connection status, message area and input composer implemented; real AI responses appear in chat |
-| Orb/panel layout | Known unresolved overflow: 72 pixels horizontally and 102 pixels vertically; temporary visible clipping is accepted |
-| Flutter validation | Formatting succeeds, analysis reports no issues and all 12 Flutter tests pass |
-| Windows build | Release build succeeds; Release executable runtime has not been tested |
-| Voice interaction | Orb is not active listening; microphone input, speech recognition, voice commands and speech output are not implemented |
+| Current UI verification | Eight staged Flutter/C++ files changed after the prior checkpoint; fresh visual/layout, formatting, analyzer, tests and build checks are needed |
+| Flutter validation | Earlier checkpoint: formatting succeeded and 12 Flutter tests passed. Analyzer output had Material import deprecation notices; a follow-up import change has not been re-analyzed |
+| Windows build | Earlier Release build succeeded; current staged UI changes need a fresh build |
+| Voice interaction | Not implemented: push-to-talk, wake-word activation, ASR, TTS, voice commands and three-state microphone lifecycle are planned |
+| Universal Device Access | Confirmed requirement, not implemented; Android is not implemented, and the first milestone is to build Android support and enable paired Windows-to-Android image access and transfer |
+| Automatic multilingual text behavior | Confirmed requirement, not implemented or evaluated; multilingual voice is not implemented and follows the finalized Windows voice milestones |
 | Conversation persistence, permissions and safety workflows | Planned; not represented as implemented by design mockups |
-| Android client | Planned as the second platform milestone |
+| Android client | Not implemented; enable Android support in the existing Flutter project before building the first usable Android application |
 
-Open decisions include final model choices, wake-word engine, cloud providers, permission matrix and synchronization architecture. UI prototypes may simulate states, but simulated states must not be mistaken for functioning backends.
+Open decisions include final model choices, wake-word engine, cloud providers and permission matrix. Hybrid local-network/remote-relay connectivity is confirmed as a product decision; the discovery, transport, relay and cryptographic implementation candidates still require validation. UI prototypes may simulate states, but simulated states must not be mistaken for functioning backends.
 
 ## 11. Recommended first design milestone
 
@@ -1013,6 +1029,8 @@ Start with the <b>Nez Companion Experience</b>:
 7. Windows desktop positioning and interaction.
 
 The orb should have an original visual identity rather than copying ChatGPT voice UI, Siri or another assistant.
+
+As a design prerequisite for voice implementation, prototype Recording, Processing speech, Speaking response, Wake-word standby, Microphone muted/off and Privacy sleep separately from task execution states. The prototype must not imply that wake-word listening works or that privacy sleep can still detect a wake phrase.
 
 ## 12. Open questions to resolve during design validation
 

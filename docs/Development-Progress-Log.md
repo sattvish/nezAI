@@ -2,54 +2,78 @@ This page is the canonical implementation-status record for Nez. Product directi
 
 ## Current implementation status
 
-### Completed
+Status labels distinguish completed evidence from work that has not received fresh verification. The prior verification checkpoint predates the staged UI/native changes currently in the worktree.
 
-- <b>Python backend:</b> application configuration, logging, orchestration and the provider abstraction are implemented. Mock and Ollama providers are available; Ollama is configured with <code>qwen3.5:2b</code>. Real local model responses have been tested.
-- <b>Local API:</b> FastAPI health and chat endpoints are implemented and tested. The desktop client uses <code>127.0.0.1:8765</code>.
-- <b>Flutter Windows client:</b> chat UI communicates with the Python API and displays real AI responses. The backend starts automatically when required. A Windows Job Object manages the backend process owned by the client; shutdown was verified in Debug runtime.
-- <b>Orb and companion:</b> one native window switches between the draggable/clickable orb and companion panel. The orb has a direct close button. The native window is transparent and enlarged to give the orb glow room. The panel opens and collapses; chat includes a header, connection status, message area and input composer.
-- <b>Creator identity:</b> the default assistant identity and project author display name identify Sattvish. Source and documentation changes have been reviewed and verified.
+### Complete and verified
+
+- <b>27 December 2026 — Device foundation and secure-pairing foundation:</b> Persistent device identity and local registry operations are implemented, including platform-specific application data paths and <code>NEZ_DEVICE_DATA_DIR</code> override support. Typed capability, permission, approval, grant and task contracts are implemented with validation. An Ed25519-backed pairing foundation is implemented with Windows Credential Manager key storage, signed offers/challenges, six-digit verification-code exchange, signed approvals/receipts, bilateral trusted records, changed-key detection, revocation and time-limited in-memory sessions.
+- <b>Automated test results:</b> <code>uv run pytest tests/devices/test_pairing.py -v</code> — 15 passed. <code>uv run pytest tests/devices -v</code> — 54 passed. <code>uv run pytest</code> — 111 passed, 1 warning. The warning is a Starlette deprecation warning involving <code>httpx</code> and <code>TestClient</code>; pytest also reports a non-failing pytest-asyncio fixture loop-scope configuration warning.
+
+These results are automated Python tests. They do not represent physical-device pairing or Windows-to-Android integration.
+
+- <b>Python core and local model:</b> Python core and local Ollama integration are implemented; real local responses were tested.
+- <b>Local API and chat:</b> FastAPI local API and Flutter-to-Python chat have been verified.
+- <b>Backend lifecycle:</b> Flutter-managed backend startup and shutdown were tested in Debug and Release.
+- <b>Orb animation:</b> Native Windows orb/panel expansion animation is implemented and was visually tested.
+- <b>Visual direction:</b> Dark burgundy/red UI palette changes were applied and accepted.
+- <b>Earlier automated checks:</b> At the prior checkpoint, 39 Python tests and 12 Flutter tests passed; Windows Release build, formatting and compile checks succeeded.
+- <b>Git checkpoint:</b> Commit <code>75d57f619b39aea33d95060bdc55560b1bb1dd90</code> is current <code>HEAD</code> and matches <code>origin/main</code>. This does not include the staged UI changes described below.
+
+### Implemented but needs fresh verification
+
+- <b>Staged UI/native changes:</b> Eight Flutter/C++ files have changes staged after the verified checkpoint. Re-run formatting, analyzer, tests, compile/build checks and visual layout review before claiming current results.
+- <b>Analyzer follow-up:</b> The last shared Flutter analyzer output contained Material import deprecation notices. A follow-up import change was made after user confirmation, but there is no fresh analyzer output; do not claim a clean analyzer result.
+- <b>Current layout:</b> The earlier checkpoint recorded 72-pixel horizontal and 102-pixel vertical overflows. Staged UI changes may affect them; current layout status needs fresh visual verification.
 
 ### In progress
 
-- Orb and companion-panel sizing remains unresolved. Latest observed Flutter layout overflows are 72 pixels horizontally and 102 pixels vertically. Minor visible clipping is temporarily accepted; do not treat the issue as fixed.
+- Review and harden the shared device identity, registry, trust and pairing foundations before client and transport integration.
 
-### Planned milestones
+### Planned
+Universal Device Access and Automatic Multilingual Intelligence are confirmed requirements, not implemented features. Push-to-talk, wake-word activation, local wake-word standby and privacy sleep are also confirmed requirements, not implemented features. Android is not implemented yet.
 
-1. <b>Complete Sattvish creator identity update</b> — completed after source and documentation review and verification.
-2. Review changes and synchronize GitHub.
-3. Resolve orb/panel sizing and layout issues.
-4. Implement local conversation persistence and conversation management.
-5. Improve assistant identity, system prompts, context handling and memory.
-6. Build permissions, approval workflows and safe tool execution.
-7. Implement microphone activation, push-to-talk, speech recognition, voice commands, speech output and captions.
-8. Harden Windows runtime and package the application.
-9. Develop the Android client.
+The finalized ordered engineering sequence is:
+
+1. Repository/source audit and performance baseline.
+2. Evaluate local ASR and wake-word technologies.
+3. Windows push-to-talk and editable transcript.
+4. Local wake-word support for both "Hey Nez" and "Nez".
+5. Active-conversation inactivity timeout.
+6. Wake-word standby and separate privacy sleep with the microphone fully off.
+7. Automated tests and real Windows microphone validation.
+8. Optional TTS, multi-turn voice conversation, interruption and spoken task updates.
+9. Shared cross-platform contracts and task orchestration.
+10. Windows Computer Use Engine and complete execution vertical slice.
+11. Windows-Android LAN task routing and file workflow.
+12. Expand integrations and platform agents incrementally.
+13. Continuous performance, security and reliability validation.
+
+Cross-platform architecture must be designed early, but native platform agents will be developed incrementally.
+
+Do not mark any of these planned milestones complete based only on documentation or design.
 
 ### Blocked
 
 No implementation item is currently confirmed blocked.
 
-### Deferred
-
-Release-mode runtime shutdown has not been tested; verification is deferred to Windows runtime hardening (milestone 8). Do not infer Release executable runtime success from a successful Release build.
-
 ### Known limitations
 
-- The orb is not an active-listening interface.
-- Microphone input, speech recognition, voice commands and speech output are not implemented.
-- Conversation persistence, permissions/approval workflows and Android client work remain planned.
+- Pairing is not integrated into the API, UI or LAN transport and does not automatically synchronize the operational device registry.
+- Production key storage supports Windows Credential Manager only; Android Keystore has not been implemented.
+- The six-digit verification code requires explicit comparison and approval on both devices.
+- Pairing signatures authenticate messages but do not encrypt network traffic.
+- Encrypted, authenticated LAN transport is still required; the backend must not be exposed on the LAN until authentication and encryption are implemented.
+- Pairing receipt retry and distributed recovery need further hardening.
+- Cross-process file locking is not implemented.
+- Universal cross-device access, secure LAN discovery/communication, capability exchange/runtime permission enforcement, Android image access, gallery search and encrypted transfer are not implemented.
+- Automatic Hindi/English/Hinglish intent understanding and response-language behavior are not implemented or evaluated.
+- Multilingual voice support is not implemented; do not claim it before speech recognition and speech output are implemented and tested.
+- Wake-word detection, push-to-talk, ASR, TTS, voice task controls and microphone lifecycle controls are not implemented.
+- Conversation persistence and permission/approval workflows remain planned.
 
-### Latest verification results
+### Verification record
 
-- Python test suite: 39 tests passed.
-- <code>dart format lib test</code>: successful.
-- <code>flutter analyze</code>: no issues found.
-- <code>flutter test</code>: all 12 tests passed.
-- <code>flutter build windows</code>: Release build successful.
-- Debug runtime: backend auto-start and real Ollama chat requests succeeded; owned backend shutdown was verified.
-
-These results do not establish Release executable runtime behavior.
+The 39 Python tests, 12 Flutter tests, successful Windows Release build, formatting and compile checks, and Debug/Release backend lifecycle tests are prior-checkpoint results, not fresh verification of the currently staged UI changes. The current analyzer result is unknown; the last shared output had Material import deprecation notices, and the follow-up import change has not been rechecked.
 
 ## Historical audit baseline — 25 December 2026 (superseded)
 
@@ -177,7 +201,7 @@ Planned actions:
 9. Conversation and project memory.
 10. Independent security policy, permissions and approvals.
 11. Floating companion and orb.
-12. Voice activation, speech recognition, speech output and captions.
+12. Voice activation, speech recognition, speech output and captions — historical superseded sequence; see the finalized sequence above.
 13. Vision, browser and desktop tools.
 14. Integrations and Windows release hardening.
 15. Android client and offline capabilities.
